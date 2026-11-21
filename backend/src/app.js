@@ -3,6 +3,7 @@ import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import helmet from "helmet";
 import cors from "cors";
+import notificationRoutes from "./routes/notification.routes.js";
 
 const createApp = () => {
     const app = express();
@@ -23,6 +24,7 @@ const createApp = () => {
     // Routes
     app.use("/api/auth", authRoutes);
     app.use("/api/users", userRoutes);
+    app.use("/api/notifications", notificationRoutes);
 
     // Health Check
     app.get("/", (req, res) => {
