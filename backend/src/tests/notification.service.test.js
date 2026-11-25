@@ -1,10 +1,12 @@
 import {
     createNotification,
-    getNotifications
+    getNotifications,
+    createNotificationService
 } from "../services/notification.service.js";
 import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
+import DeviceToken from "../models/deviceToken.model.js";
 
 
 import Notification from "../models/notification.model.js";
@@ -168,4 +170,134 @@ test("should get notifications for a specific user", async () => {
 
     // Verify the notification title
     assert.equal(notifications[0].title, "First Notification");
+});
+test("should save notification when recipient has no active devices", async () => {
+    const userId = new mongoose.Types.ObjectId();
+
+    const notificationData = {
+        recipient: userId,
+        type: "general",
+        title: "Test Notification",
+        message: "No active devices",
+        source: "system"
+    };
+
+    const result = await createNotification(notificationData);
+
+    assert.ok(result._id);
+
+    const savedNotification = await Notification.findById(result._id);
+
+    assert.ok(savedNotification);
+    assert.equal(savedNotification.recipient.toString(), userId.toString());
+
+    const devices = await DeviceToken.find({
+        user: userId,
+        isActive: true
+    });
+
+    assert.equal(devices.length, 0);
+});
+
+// Test 6: Send push notification to active devices
+test("should send push notification to recipient's active devices", async () => {
+    const userId = new mongoose.Types.ObjectId();
+
+    let receivedMessage;
+
+    const service = createNotificationService({
+        getActiveDeviceTokens: async () => [
+            { token: "token1" },
+            { token: "token2" }
+        ],
+
+        sendPushNotification: async (message) => {
+            receivedMessage = message;
+        }
+    });
+
+    const result = await service.createNotification({
+        recipient: userId,
+        type: "general",
+        title: "Test Notification",
+        message: "New message",
+        source: "system"
+    });
+
+    assert.ok(result._id);
+
+    assert.equal(receivedMessage.userId.toString(), userId.toString());
+    assert.deepEqual(receivedMessage.tokens, [
+        "token1",
+        "token2"
+    ]);
+
+    assert.equal(receivedMessage.title, "Test Notification");
+    assert.equal(receivedMessage.body, "New message");
+
+    assert.equal(
+        receivedMessage.data.notificationId,
+        result._id.toString()
+    );
+});
+
+// Test 7: Do not send push notification when no active devices exist
+test("should not send push notification when recipient has no active devices", async () => {
+    let sendCalled = false;
+
+    const service = createNotificationService({
+        getActiveDeviceTokens: async () => [],
+
+        sendPushNotification: async () => {
+            sendCalled = true;
+        }
+    });
+
+    const userId = new mongoose.Types.ObjectId();
+
+    const result = await service.createNotification({
+        recipient: userId,
+        type: "general",
+        title: "Test Notification",
+        message: "No active devices",
+        source: "system"
+    });
+
+    assert.ok(result._id);
+    assert.equal(sendCalled, false);
+
+    const savedNotification = await Notification.findById(result._id);
+
+    assert.ok(savedNotification);
+});
+
+// Test 8: Keep notification saved when push sending fails
+test("should keep notification saved when push notification fails", async () => {
+    const service = createNotificationService({
+        getActiveDeviceTokens: async () => [
+            { token: "token1" }
+        ],
+
+        sendPushNotification: async () => {
+            throw new Error("Firebase server unavailable");
+        }
+    });
+
+    const userId = new mongoose.Types.ObjectId();
+
+    const result = await service.createNotification({
+        recipient: userId,
+        type: "general",
+        title: "Test Notification",
+        message: "Push failed",
+        source: "system"
+    });
+
+    assert.ok(result._id);
+
+    const savedNotification = await Notification.findById(result._id);
+
+    assert.ok(savedNotification);
+    assert.equal(savedNotification.title, "Test Notification");
+    assert.equal(savedNotification.message, "Push failed");
 });
