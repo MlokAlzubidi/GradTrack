@@ -9,7 +9,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth } from "../../context/AuthContextState.js";
 import "./StudentNavbar.css";
 
 const NOTIFICATIONS_STORAGE_KEY = "gradtrack-notifications";

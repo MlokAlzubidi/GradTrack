@@ -535,6 +535,86 @@ test("Profile requests reject unauthenticated users", async () => {
     assert.equal(body.message, "Access denied. No token provided.");
 });
 
+test("Supervisor list rejects unauthenticated requests", async () => {
+    const response = await fetch(`${baseURL}/api/users/supervisors`);
+    assert.equal(response.status, 401);
+    const body = await response.json();
+    assert.equal(body.success, false);
+    assert.equal(body.message, "Access denied. No token provided.");
+});
+
+test("Authenticated students can list real supervisors with availability only", async () => {
+    await User.create(studentData);
+    const availableSupervisor = await User.create({
+        ...supervisorData,
+        acceptingSupervision: true
+    });
+    const unavailableSupervisor = await User.create({
+        ...supervisorData,
+        fullName: "Unavailable Supervisor",
+        staffId: "90002",
+        email: "unavailable.supervisor@example.com",
+        acceptingSupervision: false
+    });
+
+    const loginResponse = await fetch(`${baseURL}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            identifier: studentData.universityId,
+            password: studentData.password,
+            role: "student"
+        })
+    });
+    const { token } = await loginResponse.json();
+
+    const response = await fetch(`${baseURL}/api/users/supervisors`, {
+        headers: authenticate(token)
+    });
+    assert.equal(response.status, 200);
+
+    const body = await response.json();
+    assert.equal(body.success, true);
+    assert.deepEqual(body.supervisors, [
+        {
+            id: availableSupervisor._id.toString(),
+            name: availableSupervisor.fullName,
+            acceptingSupervision: true
+        },
+        {
+            id: unavailableSupervisor._id.toString(),
+            name: unavailableSupervisor.fullName,
+            acceptingSupervision: false
+        }
+    ]);
+    for (const supervisor of body.supervisors) {
+        assert.deepEqual(
+            Object.keys(supervisor).sort(),
+            ["acceptingSupervision", "id", "name"]
+        );
+    }
+});
+
+test("Supervisor list is restricted to authenticated students", async () => {
+    await User.create(supervisorData);
+    const loginResponse = await fetch(`${baseURL}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            identifier: supervisorData.staffId,
+            password: supervisorData.password,
+            role: "supervisor"
+        })
+    });
+    const { token } = await loginResponse.json();
+
+    const response = await fetch(`${baseURL}/api/users/supervisors`, {
+        headers: authenticate(token)
+    });
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).success, false);
+});
+
 test("Authenticated user can update their profile", async () => {
     await User.create(studentData);
     const loginResponse = await fetch(`${baseURL}/api/auth/login`, {

@@ -4,12 +4,13 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { GraduationCap, ArrowRight, LockKeyhole } from "lucide-react";
 import "./Login.css";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth } from "../../context/AuthContextState.js";
+import { getAllMockStudents } from "../../data/mockData.js";
 
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setSession } = useAuth();
+  const { setSession, startDemoStudentSession } = useAuth();
 
   const [universityId, setUniversityId] = useState("");
   const [password, setPassword] = useState("");
@@ -31,6 +32,27 @@ function Login() {
     setIsLoading(true);
 
     try {
+      const demoStudent = getAllMockStudents().find(
+        (student) =>
+          student.role === "student" &&
+          String(student.universityId) === universityId &&
+          student.password === password
+      );
+
+      if (demoStudent) {
+        if (!startDemoStudentSession(demoStudent)) {
+          throw new Error("Could not start the demo student session.");
+        }
+
+        const requestedPath = location.state?.from?.pathname;
+        const destination = requestedPath?.startsWith("/student/")
+          ? requestedPath
+          : "/student/dashboard";
+
+        navigate(destination, { replace: true });
+        return;
+      }
+
       const response = await api.post("/auth/login", {
         identifier: universityId,
         password,

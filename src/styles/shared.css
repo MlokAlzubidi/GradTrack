@@ -9,6 +9,16 @@
   animation: gradtrackPageFadeUp 0.55s ease both;
 }
 
+.route-loading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: #f5f3eb;
+  color: #426b50;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+}
+
 @keyframes gradtrackPageFadeUp {
   from {
     opacity: 0;

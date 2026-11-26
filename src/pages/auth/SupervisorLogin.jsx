@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, GraduationCap, LockKeyhole } from "lucide-react";
 import api from "../../services/api";
 import { SUPERVISOR_SESSION_KEY } from "../../utils/supervisorAuth";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth } from "../../context/AuthContextState.js";
 import {
   authenticateDemoSupervisor,
   getDemoSupervisorByStaffId,

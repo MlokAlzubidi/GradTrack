@@ -13,11 +13,20 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import {
+  getDemoSupervisorById,
+  getDemoSupervisorSession,
+  toDemoSupervisorProfile,
+} from "../../utils/demoSupervisors.js";
+import {
   getSupervisorSession,
   SUPERVISOR_SESSION_KEY,
 } from "../../utils/supervisorAuth";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth } from "../../context/AuthContextState.js";
+import {
+  getSupervisorAvailability,
+  setSupervisorAvailability,
+} from "../../utils/supervisorAssignments";
 import "./SupervisorProfile.css";
 
 function formatDate(value) {
@@ -48,8 +57,11 @@ function getApiErrorMessage(error, fallback) {
 }
 
 function SupervisorProfile() {
-  const { user: authUser, setSession } = useAuth();
+  const { user: authUser, token, setSession } = useAuth();
   const [supervisor, setSupervisor] = useState(null);
+  const [acceptingSupervision, setAcceptingSupervision] = useState(false);
+  const [isSavingAvailability, setIsSavingAvailability] = useState(false);
+  const [availabilityMessage, setAvailabilityMessage] = useState("");
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [profileError, setProfileError] = useState("");
   const [profileRetry, setProfileRetry] = useState(0);
@@ -75,8 +87,41 @@ function SupervisorProfile() {
     let isCurrent = true;
 
     async function loadProfile() {
+      setSupervisor(null);
       setIsLoadingProfile(true);
       setProfileError("");
+
+      const demoSession = getDemoSupervisorSession();
+      const demoAccount = !token && demoSession?.id === authUser?.id
+        ? getDemoSupervisorById(demoSession.id)
+        : null;
+
+      if (demoAccount) {
+        const demoProfile = toDemoSupervisorProfile(demoAccount);
+        const currentSupervisor = {
+          ...demoProfile,
+          email: demoAccount.email || "",
+          department: demoAccount.department,
+        };
+        setSupervisor(currentSupervisor);
+        const currentAvailability = getSupervisorAvailability(
+          currentSupervisor.id,
+          demoAccount.acceptingSupervision
+        );
+        setAcceptingSupervision(currentAvailability === true);
+        setEditedName(currentSupervisor.name || "");
+        setEditedEmail(currentSupervisor.email);
+        setIsLoadingProfile(false);
+        return;
+      }
+
+      if (!token || !authUser?._id || authUser.role !== "supervisor") {
+        setProfileError(
+          "A valid authenticated supervisor session is required. Please sign in again."
+        );
+        setIsLoadingProfile(false);
+        return;
+      }
 
       try {
         const response = await api.get("/users/me");
@@ -100,6 +145,7 @@ function SupervisorProfile() {
           role: profile.role,
         };
         setSupervisor(currentSupervisor);
+        setAcceptingSupervision(profile.acceptingSupervision === true);
         setEditedName(currentSupervisor.name || "");
         setEditedEmail(currentSupervisor.email);
       } catch (error) {
@@ -118,9 +164,56 @@ function SupervisorProfile() {
     return () => {
       isCurrent = false;
     };
-  }, [profileRetry, setSession]);
+  }, [authUser?.id, authUser?._id, authUser?.role, authUser?.isDemo, token, profileRetry, setSession]);
+
+  async function handleAvailabilityChange() {
+    if (!supervisor || isSavingAvailability) return;
+    const nextAvailability = !acceptingSupervision;
+    setAvailabilityMessage("");
+
+    if (supervisor.isDemo) {
+      setSupervisorAvailability(supervisor.id, nextAvailability);
+      setAcceptingSupervision(nextAvailability);
+      setSupervisor((current) => ({
+        ...current,
+        acceptingSupervision: nextAvailability,
+      }));
+      return;
+    }
+
+    try {
+      setIsSavingAvailability(true);
+      const response = await api.patch("/users/me", {
+        acceptingSupervision: nextAvailability,
+      });
+      const profile = response.data?.user;
+
+      if (!profile?._id || profile.role !== "supervisor") {
+        throw new Error("The server returned an invalid supervisor profile.");
+      }
+
+      const activeToken = sessionStorage.getItem("gradtrack-token");
+      if (!setSession(activeToken, profile)) {
+        throw new Error("Your session expired. Please sign in again.");
+      }
+
+      setAcceptingSupervision(profile.acceptingSupervision === true);
+      setSupervisor((current) => ({
+        ...current,
+        acceptingSupervision: profile.acceptingSupervision === true,
+      }));
+    } catch (error) {
+      setAvailabilityMessage(getApiErrorMessage(
+        error,
+        "Could not update supervision availability. Please try again."
+      ));
+    } finally {
+      setIsSavingAvailability(false);
+    }
+  }
 
   function handleEdit() {
+    if (supervisor?.isDemo) return;
     setEditedName(supervisor?.name || "");
     setEditedEmail(supervisor?.email || "");
     setErrorMessage("");
@@ -138,6 +231,8 @@ function SupervisorProfile() {
   // Update supervisor profile through the backend
   async function handleSave(event) {
     event.preventDefault();
+
+    if (supervisor?.isDemo) return;
 
     setErrorMessage("");
     setSuccessMessage("");
@@ -205,6 +300,8 @@ function SupervisorProfile() {
   // Change password through the backend
   async function handleChangePassword(event) {
     event.preventDefault();
+
+    if (supervisor?.isDemo) return;
 
     setPasswordMessage("");
 
@@ -352,7 +449,7 @@ function SupervisorProfile() {
           <div className="supervisor-profile-banner-copy">
             <span>ACADEMIC SUPERVISOR</span>
             <h3>{supervisor.name || "Academic Supervisor"}</h3>
-            <p>{supervisor.email}</p>
+          <p>{supervisor.email || (supervisor.isDemo ? "Demo supervisor account" : "")}</p>
           </div>
 
           <span className="supervisor-profile-active-badge">
@@ -361,13 +458,53 @@ function SupervisorProfile() {
           </span>
         </div>
 
+        <section
+          className="supervisor-profile-availability"
+          aria-labelledby="supervisor-profile-availability-title"
+        >
+          <div className="supervisor-profile-availability-copy">
+            <h3 id="supervisor-profile-availability-title">
+              Accepting Project Supervision
+            </h3>
+            <p id="supervisor-profile-availability-help">
+              Controls whether you accept requests for new projects.
+            </p>
+            <span
+              className={`supervisor-profile-availability-status ${acceptingSupervision ? "available" : "unavailable"}`}
+              role="status"
+              aria-live="polite"
+            >
+              <span aria-hidden="true" />
+              {acceptingSupervision ? "Available" : "Not accepting new projects"}
+            </span>
+          </div>
+          <button
+            className={`supervisor-profile-availability-toggle ${acceptingSupervision ? "on" : "off"}`}
+            type="button"
+            role="switch"
+            aria-checked={acceptingSupervision}
+            aria-labelledby="supervisor-profile-availability-title"
+            aria-describedby="supervisor-profile-availability-help"
+            onClick={handleAvailabilityChange}
+            disabled={isSavingAvailability || isLoadingProfile}
+          >
+            <span className="supervisor-profile-availability-toggle-thumb" />
+          </button>
+        </section>
+        {availabilityMessage && (
+          <div className="supervisor-profile-feedback error" role="alert">
+            <AlertCircle size={16} />
+            <span>{availabilityMessage}</span>
+          </div>
+        )}
+
         <div className="supervisor-profile-section-heading">
           <div>
             <h3>Personal Information</h3>
               <p>Update the name and email associated with your account.</p>
           </div>
 
-          {!isEditing && (
+          {!isEditing && !supervisor.isDemo && (
             <button
               type="button"
               className="supervisor-profile-edit-button"
@@ -379,7 +516,7 @@ function SupervisorProfile() {
           )}
         </div>
 
-        {isEditing ? (
+        {isEditing && !supervisor.isDemo ? (
           <form
             className="supervisor-profile-form"
             onSubmit={handleSave}
@@ -519,8 +656,9 @@ function SupervisorProfile() {
           </div>
         )}
 
-        {/* Change Password */}
-        <div className="supervisor-profile-section-heading">
+        {!supervisor.isDemo && (
+          <>
+            <div className="supervisor-profile-section-heading">
           <div>
             <h3>Change Password</h3>
             <p>Update your password to keep your account secure.</p>
@@ -627,6 +765,8 @@ function SupervisorProfile() {
             </button>
           </div>
         </form>
+          </>
+        )}
       </section>
     </div>
   );

@@ -121,6 +121,14 @@ function getReviewStatusClass(status) {
     .replace(/^-|-$/g, "");
 }
 
+function createSubmissionMetadata(taskId, studentId) {
+  const submittedAt = new Date();
+  return {
+    id: `${taskId}-${studentId}-${submittedAt.getTime()}`,
+    submittedAt: submittedAt.toISOString(),
+  };
+}
+
 function MyTasks() {
   const currentStudent = readCurrentStudent();
   const currentTeam = getCurrentTeam(currentStudent);
@@ -282,9 +290,10 @@ function MyTasks() {
 
     try {
       const fileData = await readFileAsDataUrl(selectedFile);
+      const submissionMetadata = createSubmissionMetadata(taskId, studentId);
 
       const newSubmission = {
-        id: `${taskId}-${studentId}-${Date.now()}`,
+        id: submissionMetadata.id,
         studentId,
         studentName,
         fileName: selectedFile.name,
@@ -292,7 +301,7 @@ function MyTasks() {
           selectedFile.type || "application/octet-stream",
         fileSize: selectedFile.size,
         fileData,
-        submittedAt: new Date().toISOString(),
+        submittedAt: submissionMetadata.submittedAt,
 
         // Only tasks explicitly assigned for supervisor review enter the review queue.
         reviewStatus:

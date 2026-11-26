@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -43,6 +43,33 @@ function readLocalArray(key) {
   } catch {
     return [];
   }
+}
+
+function getNotificationSnapshot(studentId) {
+  if (!studentId) return "[]";
+
+  return JSON.stringify(
+    readLocalArray(NOTIFICATIONS_STORAGE_KEY).filter(
+      (notification) =>
+        String(notification.recipientId) === String(studentId)
+    )
+  );
+}
+
+function subscribeToNotificationChanges(onStoreChange) {
+  function handleStorage(event) {
+    if (!event.key || event.key === NOTIFICATIONS_STORAGE_KEY) {
+      onStoreChange();
+    }
+  }
+
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener("gradtrack-notifications-updated", onStoreChange);
+
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener("gradtrack-notifications-updated", onStoreChange);
+  };
 }
 
 function getTeamStatus(student) {
@@ -108,14 +135,23 @@ function Notifications() {
   const student = readCurrentStudent();
   const studentId = student?.universityId;
 
-  const [notifications, setNotifications] = useState(() => {
-    if (!studentId) return [];
-
-    return readLocalArray(NOTIFICATIONS_STORAGE_KEY).filter(
-      (notification) =>
-        String(notification.recipientId) === String(studentId)
-    );
-  });
+  const subscribe = useCallback(
+    (onStoreChange) => subscribeToNotificationChanges(onStoreChange),
+    []
+  );
+  const getSnapshot = useCallback(
+    () => getNotificationSnapshot(studentId),
+    [studentId]
+  );
+  const notificationSnapshot = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    () => "[]"
+  );
+  const notifications = useMemo(
+    () => JSON.parse(notificationSnapshot),
+    [notificationSnapshot]
+  );
 
   const [filter, setFilter] = useState("All");
   const [message, setMessage] = useState("");
@@ -124,10 +160,7 @@ function Notifications() {
 
   // عند فتح صفحة Notifications، نعلّم إشعارات الحساب الحالي كمقروءة.
   useEffect(() => {
-    if (!studentId) {
-      setNotifications([]);
-      return;
-    }
+    if (!studentId) return;
 
     try {
       const allNotifications = readLocalArray(
@@ -165,13 +198,6 @@ function Notifications() {
       }
 
       // تحديث إشعارات الصفحة حسب الحساب الحالي فقط.
-      const currentNotifications = updatedAllNotifications.filter(
-        (notification) =>
-          String(notification.recipientId) === String(studentId)
-      );
-
-      setNotifications(currentNotifications);
-
       // تحديث عداد الجرس مباشرة بعد تعليم الإشعارات كمقروءة.
       if (hasChanges) {
         notifyNavbarToRefresh();
@@ -184,34 +210,19 @@ function Notifications() {
   }, [studentId]);
 
   // متابعة التغييرات القادمة من تبويبات أخرى في المتصفح نفسه.
-  useEffect(() => {
-    if (!studentId) return;
+  const visibleNotifications = studentId
+    ? notifications.filter(
+        (notification) => String(notification.recipientId) === String(studentId)
+      )
+    : [];
 
-    function syncNotifications() {
-      const currentNotifications = readLocalArray(
-        NOTIFICATIONS_STORAGE_KEY
-      ).filter(
-        (notification) =>
-          String(notification.recipientId) === String(studentId)
-      );
-
-      setNotifications(currentNotifications);
-    }
-
-    window.addEventListener("storage", syncNotifications);
-
-    return () => {
-      window.removeEventListener("storage", syncNotifications);
-    };
-  }, [studentId]);
-
-  const unreadCount = notifications.filter(
+  const unreadCount = visibleNotifications.filter(
     (notification) => notification.isRead !== true
   ).length;
 
-  const readCount = notifications.length - unreadCount;
+  const readCount = visibleNotifications.length - unreadCount;
 
-  const filteredNotifications = notifications.filter(
+  const filteredNotifications = visibleNotifications.filter(
     (notification) => {
       if (filter === "Unread") {
         return notification.isRead !== true;
@@ -235,7 +246,7 @@ function Notifications() {
       );
 
       const currentNotificationIds = new Set(
-        notifications.map((notification) => notification.id)
+        visibleNotifications.map((notification) => notification.id)
       );
 
       const updatedById = new Map(
@@ -270,7 +281,6 @@ function Notifications() {
         JSON.stringify(updatedAllNotifications)
       );
 
-      setNotifications(updatedNotifications);
       setMessage("");
 
       // تحديث عداد الجرس في التبويب الحالي.
@@ -287,7 +297,7 @@ function Notifications() {
   }
 
   function markAsRead(notificationId) {
-    const updatedNotifications = notifications.map(
+    const updatedNotifications = visibleNotifications.map(
       (notification) =>
         notification.id === notificationId
           ? { ...notification, isRead: true }
@@ -298,7 +308,7 @@ function Notifications() {
   }
 
   function markAllAsRead() {
-    const updatedNotifications = notifications.map(
+    const updatedNotifications = visibleNotifications.map(
       (notification) => ({
         ...notification,
         isRead: true,
@@ -310,7 +320,7 @@ function Notifications() {
 
   function handleOpenNotification(notification) {
     if (!notification.isRead) {
-      const updatedNotifications = notifications.map(
+      const updatedNotifications = visibleNotifications.map(
         (item) =>
           item.id === notification.id
             ? { ...item, isRead: true }
@@ -401,7 +411,7 @@ function Notifications() {
 
                 <div>
                   <span>Total</span>
-                  <strong>{notifications.length}</strong>
+                  <strong>{visibleNotifications.length}</strong>
                 </div>
               </article>
             </section>
@@ -439,7 +449,7 @@ function Notifications() {
                   {["All", "Unread", "Read"].map((item) => {
                     const count =
                       item === "All"
-                        ? notifications.length
+                        ? visibleNotifications.length
                         : item === "Unread"
                           ? unreadCount
                           : readCount;

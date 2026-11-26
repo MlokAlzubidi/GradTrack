@@ -1,7 +1,7 @@
 export const mockStudents = [
   {
     universityId: "20230000001",
-    password: "123456",
+    password: "12345678",
     name: "Student One",
     role: "student",
     teamStatus: "no-team",
@@ -9,7 +9,7 @@ export const mockStudents = [
   },
   {
     universityId: "20230000002",
-    password: "123456",
+    password: "12345678",
     name: "Student Two",
     role: "student",
     teamStatus: "member",
@@ -17,7 +17,7 @@ export const mockStudents = [
   },
   {
     universityId: "20230000003",
-    password: "123456",
+    password: "12345678",
     name: "Malak Mohammad",
     role: "student",
     teamStatus: "leader",
@@ -78,6 +78,32 @@ export function getAllMockStudents() {
     ...student,
     ...(overrides[student.universityId] || {}),
   }));
+}
+
+export function updateMockStudentProfile(universityId, profileUpdates) {
+  const studentId = String(universityId || "");
+  const student = getAllMockStudents().find(
+    (item) => String(item.universityId) === studentId
+  );
+  if (!student) return null;
+
+  const STUDENT_OVERRIDES_KEY = "gradtrack-student-overrides";
+  const overrides = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STUDENT_OVERRIDES_KEY) || "{}");
+      return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  })();
+
+  const safeUpdates = {};
+  if (typeof profileUpdates?.name === "string") safeUpdates.name = profileUpdates.name;
+  if (typeof profileUpdates?.email === "string") safeUpdates.email = profileUpdates.email;
+  overrides[studentId] = { ...(overrides[studentId] || {}), ...safeUpdates };
+  localStorage.setItem(STUDENT_OVERRIDES_KEY, JSON.stringify(overrides));
+
+  return { ...student, ...safeUpdates };
 }
 
 export function registerMockStudent(newStudent) {

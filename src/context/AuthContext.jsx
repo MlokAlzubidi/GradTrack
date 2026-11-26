@@ -1,16 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../services/api";
+import { AuthContext } from "./AuthContextState.js";
 import {
   DEMO_SUPERVISOR_SESSION_KEY,
   getDemoSupervisorById,
   getDemoSupervisorSession,
   toDemoSupervisorProfile,
 } from "../utils/demoSupervisors.js";
+import { getAllMockStudents } from "../data/mockData.js";
 
 export const TOKEN_KEY = "gradtrack-token";
 export const STUDENT_SESSION_KEY = "gradtrack-current-student";
 export const SUPERVISOR_SESSION_KEY = "gradtrack-current-supervisor";
-const AuthContext = createContext(null);
+export const DEMO_STUDENT_SESSION_KEY = "gradtrack-demo-student-session";
 let profileRequest = null;
 let profileRequestToken = null;
 
@@ -18,7 +20,37 @@ function clearStoredSession() {
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(STUDENT_SESSION_KEY);
   sessionStorage.removeItem(SUPERVISOR_SESSION_KEY);
+  sessionStorage.removeItem(DEMO_STUDENT_SESSION_KEY);
   sessionStorage.removeItem(DEMO_SUPERVISOR_SESSION_KEY);
+}
+
+function toDemoStudentProfile(student) {
+  return {
+    id: String(student.universityId),
+    universityId: String(student.universityId),
+    name: student.name,
+    email: student.email || "",
+    role: "student",
+    teamStatus: student.teamStatus || "no-team",
+    teamId: student.teamId || null,
+    isDemo: true,
+  };
+}
+
+function getDemoStudentSession() {
+  try {
+    const saved = JSON.parse(
+      sessionStorage.getItem(DEMO_STUDENT_SESSION_KEY) || "null"
+    );
+    if (saved?.role !== "student" || !saved.universityId) return null;
+
+    const student = getAllMockStudents().find(
+      (item) => String(item.universityId) === String(saved.universityId)
+    );
+    return student ? toDemoStudentProfile(student) : null;
+  } catch {
+    return null;
+  }
 }
 
 function syncRoleSession(user) {
@@ -28,6 +60,7 @@ function syncRoleSession(user) {
   }
 
   sessionStorage.removeItem(DEMO_SUPERVISOR_SESSION_KEY);
+  sessionStorage.removeItem(DEMO_STUDENT_SESSION_KEY);
 
   if (user.role === "student") {
     sessionStorage.removeItem(SUPERVISOR_SESSION_KEY);
@@ -64,6 +97,9 @@ export function AuthProvider({ children }) {
       ? null
       : getDemoSupervisorSession()
   );
+  const [demoStudent, setDemoStudent] = useState(() =>
+    sessionStorage.getItem(TOKEN_KEY) ? null : getDemoStudentSession()
+  );
   const [isLoading, setIsLoading] = useState(Boolean(sessionStorage.getItem(TOKEN_KEY)));
   const [authCheckError, setAuthCheckError] = useState(null);
   const requestGeneration = useRef(0);
@@ -74,6 +110,7 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
     setDemoUser(null);
+    setDemoStudent(null);
     setIsLoading(false);
     setAuthCheckError(null);
   }, []);
@@ -89,6 +126,7 @@ export function AuthProvider({ children }) {
     setToken(newToken);
     setUser(newUser);
     setDemoUser(null);
+    setDemoStudent(null);
     setIsLoading(false);
     setAuthCheckError(null);
     return true;
@@ -110,15 +148,54 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
     setDemoUser(demoProfile);
+    setDemoStudent(null);
     setIsLoading(false);
     setAuthCheckError(null);
     return true;
   }, []);
 
+  const startDemoStudentSession = useCallback((student) => {
+    const verifiedStudent = getAllMockStudents().find(
+      (item) => String(item.universityId) === String(student?.universityId)
+    );
+    if (!verifiedStudent) return false;
+
+    const demoProfile = toDemoStudentProfile(verifiedStudent);
+    requestGeneration.current += 1;
+    clearStoredSession();
+    sessionStorage.setItem(
+      DEMO_STUDENT_SESSION_KEY,
+      JSON.stringify(demoProfile)
+    );
+    sessionStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(demoProfile));
+    setToken(null);
+    setUser(null);
+    setDemoUser(null);
+    setDemoStudent(demoProfile);
+    setIsLoading(false);
+    setAuthCheckError(null);
+    return true;
+  }, []);
+
+  const updateDemoStudentSession = useCallback((student) => {
+    if (!demoStudent || !student?.universityId) return false;
+    const verifiedStudent = getAllMockStudents().find(
+      (item) => String(item.universityId) === String(student.universityId)
+    );
+    if (!verifiedStudent) return false;
+
+    const demoProfile = toDemoStudentProfile(verifiedStudent);
+    sessionStorage.setItem(DEMO_STUDENT_SESSION_KEY, JSON.stringify(demoProfile));
+    sessionStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(demoProfile));
+    setDemoStudent(demoProfile);
+    return true;
+  }, [demoStudent]);
+
   const refreshUser = useCallback(async () => {
     const activeToken = sessionStorage.getItem(TOKEN_KEY);
     if (!activeToken) {
       if (demoUser) return demoUser;
+      if (demoStudent) return demoStudent;
       endSession();
       return null;
     }
@@ -140,6 +217,7 @@ export function AuthProvider({ children }) {
         setToken(activeToken);
         setUser(currentUser);
         setDemoUser(null);
+        setDemoStudent(null);
         return currentUser;
       } catch (error) {
         if (requestGeneration.current === generation && sessionStorage.getItem(TOKEN_KEY) === activeToken) {
@@ -162,11 +240,11 @@ export function AuthProvider({ children }) {
       }
     })();
     return profileRequest;
-  }, [demoUser, endSession]);
+  }, [demoUser, demoStudent, endSession]);
 
   useEffect(() => {
     if (token) refreshUser();
-    else if (!demoUser) endSession();
+    else if (!demoUser && !demoStudent) endSession();
   // Bootstrap once; login updates state through setSession.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -187,24 +265,21 @@ export function AuthProvider({ children }) {
     }
   }, [endSession]);
 
-  const currentUser = user || demoUser;
+  const currentUser = user || demoUser || demoStudent;
   const value = useMemo(() => ({
     user: currentUser,
     token,
-    isAuthenticated: Boolean((user && token) || demoUser),
+    isAuthenticated: Boolean((user && token) || demoUser || demoStudent),
     isLoading,
     authCheckError,
     logout,
     refreshUser,
     setSession,
     startDemoSession,
-  }), [currentUser, user, token, demoUser, isLoading, authCheckError, logout, refreshUser, setSession, startDemoSession]);
+    startDemoStudentSession,
+    updateDemoStudentSession,
+  }), [currentUser, user, token, demoUser, demoStudent, isLoading, authCheckError, logout, refreshUser, setSession, startDemoSession, startDemoStudentSession, updateDemoStudentSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used within an AuthProvider");
-  return context;
-}

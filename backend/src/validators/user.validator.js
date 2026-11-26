@@ -14,7 +14,9 @@ export const updateProfileSchema = z.object({
     email: z.union([
         z.email("Invalid email address").max(254, "Email cannot exceed 254 characters"),
         z.literal("")
-    ]).optional()
+    ]).optional(),
+
+    acceptingSupervision: z.boolean().optional()
 }).strict().refine(
     (data) => Object.keys(data).length > 0,
     {

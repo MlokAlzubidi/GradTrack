@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
 import { addNotification } from "../../utils/notifications";
-import { getAssignedTeamIds } from "../../utils/supervisorAssignments";
+import { teamIsAssigned } from "../../utils/supervisorAssignments";
 import "./SupervisorSubmissions.css";
 
 const TASKS_KEY = "gradtrack-team-tasks";
@@ -136,7 +136,14 @@ function SupervisorSubmissions() {
   const [generalError, setGeneralError] = useState("");
 
   const supervisor = getSupervisorSession();
-  const assignedIds = getAssignedTeamIds(supervisor?.id);
+  const assignedIds = useMemo(
+    () => new Set(
+      data.teams
+        .filter((team) => teamIsAssigned(team, supervisor?.id))
+        .map((team) => String(team.id))
+    ),
+    [data.teams, supervisor?.id]
+  );
 
   function refreshData() {
     setData(loadPageData());
@@ -164,7 +171,7 @@ function SupervisorSubmissions() {
 
   const records = useMemo(
     () => getSubmissionRecords(data.tasks.filter((task) => assignedIds.has(String(task.teamId))), data.teams),
-    [data, supervisor?.id]
+    [data, assignedIds]
   );
 
   const pendingCount = records.filter(

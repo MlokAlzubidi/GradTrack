@@ -2,6 +2,53 @@ import { addNotification } from "./notifications.js";
 import { DEMO_SUPERVISORS } from "./demoSupervisors.js";
 
 const REGISTERED_SUPERVISORS_KEY = "gradtrack-registered-supervisors";
+export const SUPERVISOR_AVAILABILITY_KEY = "gradtrack-supervisor-availability";
+export const SUPERVISOR_AVAILABILITY_UPDATED_EVENT =
+  "gradtrack-supervisor-availability-updated";
+
+function getAvailabilityOverrides(migrateLegacySessionValue = false) {
+  try {
+    let savedValue = localStorage.getItem(SUPERVISOR_AVAILABILITY_KEY);
+
+    // Migrate previously stored tab-scoped availability into the shared browser store.
+    if (savedValue === null && migrateLegacySessionValue) {
+      const legacyValue = sessionStorage.getItem(SUPERVISOR_AVAILABILITY_KEY);
+      if (legacyValue !== null) {
+        savedValue = legacyValue;
+        localStorage.setItem(SUPERVISOR_AVAILABILITY_KEY, legacyValue);
+      }
+    }
+
+    const saved = JSON.parse(savedValue || "{}");
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getSupervisorAvailability(supervisorId, fallback) {
+  if (supervisorId == null) return fallback;
+  const overrides = getAvailabilityOverrides(true);
+  const key = String(supervisorId);
+  return Object.hasOwn(overrides, key) ? overrides[key] : fallback;
+}
+
+export function setSupervisorAvailability(supervisorId, acceptingSupervision) {
+  if (supervisorId == null || typeof acceptingSupervision !== "boolean") return;
+  const key = String(supervisorId);
+  const overrides = getAvailabilityOverrides(true);
+  try {
+    localStorage.setItem(
+      SUPERVISOR_AVAILABILITY_KEY,
+      JSON.stringify({ ...overrides, [key]: acceptingSupervision })
+    );
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(SUPERVISOR_AVAILABILITY_UPDATED_EVENT));
+    }
+  } catch {
+    // Keep availability usable in the current profile view if storage is unavailable.
+  }
+}
 
 function getRegisteredSupervisors() {
   try {
@@ -14,16 +61,23 @@ function getRegisteredSupervisors() {
 
 export function getAllSupervisors() {
   const demoProfiles = DEMO_SUPERVISORS.map(
-    ({ id, staffId, name, department, role, isDemo }) => ({
+    ({ id, staffId, name, department, role, isDemo, acceptingSupervision }) => ({
       id,
       staffId,
       name,
       ...(department ? { department } : {}),
       role,
       isDemo,
+      ...(typeof acceptingSupervision === "boolean" ? { acceptingSupervision } : {}),
     })
   );
-  return [...demoProfiles, ...getRegisteredSupervisors()];
+  const availabilityOverrides = getAvailabilityOverrides();
+  return [...demoProfiles, ...getRegisteredSupervisors()].map((supervisor) => {
+    const override = availabilityOverrides[String(supervisor.id)];
+    return typeof override === "boolean"
+      ? { ...supervisor, acceptingSupervision: override }
+      : supervisor;
+  });
 }
 
 export function authenticateSupervisor(identifier, password) {

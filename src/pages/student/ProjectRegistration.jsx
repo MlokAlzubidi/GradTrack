@@ -1,8 +1,15 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import StudentNavbar from "../../components/layout/StudentNavbar";
-import { getAllSupervisors, createAssignmentRequest } from "../../utils/supervisorAssignments";
+import api from "../../services/api";
+import { useAuth } from "../../context/AuthContextState.js";
+import {
+  getAllSupervisors,
+  createAssignmentRequest,
+  SUPERVISOR_AVAILABILITY_KEY,
+  SUPERVISOR_AVAILABILITY_UPDATED_EVENT,
+} from "../../utils/supervisorAssignments";
 import "./ProjectRegistration.css";
 
 // مفاتيح البيانات المشتركة في GradTrack.
@@ -109,6 +116,7 @@ function loadProjectPageData() {
 }
 
 function ProjectRegistration() {
+  const { user, token } = useAuth();
   const [pageData, setPageData] = useState(loadProjectPageData);
 
   const [projectTitle, setProjectTitle] = useState(
@@ -126,8 +134,90 @@ function ProjectRegistration() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
   const [supervisorId, setSupervisorId] = useState(() => pageData.team?.requestedSupervisorId || pageData.team?.supervisorId || "");
+  const [supervisors, setSupervisors] = useState([]);
+  const [areSupervisorsLoading, setAreSupervisorsLoading] = useState(true);
+  const [supervisorLoadError, setSupervisorLoadError] = useState("");
+  const [supervisorRetry, setSupervisorRetry] = useState(0);
+  const isDemoStudentSession = !token && user?.role === "student" && user?.isDemo === true;
+  const isRealStudentSession = Boolean(token && user?.role === "student" && user?.isDemo !== true);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    async function loadSupervisors() {
+      setSupervisorLoadError("");
+      setAreSupervisorsLoading(true);
+
+      if (isDemoStudentSession) {
+        setSupervisors(getAllSupervisors());
+        setAreSupervisorsLoading(false);
+        return;
+      }
+
+      if (!isRealStudentSession) {
+        setSupervisors([]);
+        setSupervisorLoadError("A valid student session is required to load supervisors.");
+        setAreSupervisorsLoading(false);
+        return;
+      }
+
+      try {
+        const response = await api.get("/users/supervisors");
+        const records = response.data?.supervisors;
+        if (!Array.isArray(records)) {
+          throw new Error("The server returned an invalid supervisor list.");
+        }
+
+        const realSupervisors = records
+          .filter((item) => item?.id != null && typeof item.name === "string")
+          .map((item) => ({
+            id: String(item.id),
+            name: item.name,
+            acceptingSupervision: item.acceptingSupervision === true,
+          }));
+
+        if (isCurrent) setSupervisors(realSupervisors);
+      } catch (error) {
+        if (isCurrent) {
+          setSupervisors([]);
+          setSupervisorLoadError(
+            error.response?.data?.message ||
+              error.message ||
+              "Could not load supervisors. Please try again."
+          );
+        }
+      } finally {
+        if (isCurrent) setAreSupervisorsLoading(false);
+      }
+    }
+
+    loadSupervisors();
+    return () => {
+      isCurrent = false;
+    };
+  }, [isDemoStudentSession, isRealStudentSession, supervisorRetry, token]);
+
+  useEffect(() => {
+    if (!isDemoStudentSession) return undefined;
+
+    function refreshDemoAvailability(event) {
+      if (event.type !== "storage" || event.key === SUPERVISOR_AVAILABILITY_KEY) {
+        setSupervisors(getAllSupervisors());
+      }
+    }
+
+    window.addEventListener(SUPERVISOR_AVAILABILITY_UPDATED_EVENT, refreshDemoAvailability);
+    window.addEventListener("storage", refreshDemoAvailability);
+    return () => {
+      window.removeEventListener(SUPERVISOR_AVAILABILITY_UPDATED_EVENT, refreshDemoAvailability);
+      window.removeEventListener("storage", refreshDemoAvailability);
+    };
+  }, [isDemoStudentSession]);
 
   const { student, team, project, teamStatus, isLeader } = pageData;
+  const selectedSupervisor = supervisors.find(
+    (item) => String(item.id) === String(supervisorId)
+  );
 
   function showMessage(text, type = "info") {
     setMessage(text);
@@ -164,8 +254,12 @@ function ProjectRegistration() {
       return;
     }
 
-    if (!supervisorId || !getAllSupervisors().some((item) => String(item.id) === String(supervisorId))) {
-      showMessage("Please select an academic supervisor.", "error");
+    if (
+      !selectedSupervisor ||
+      (team.supervisorAssignmentStatus !== "accepted" &&
+        selectedSupervisor.acceptingSupervision !== true)
+    ) {
+      showMessage("Please select a supervisor who is accepting new projects.", "error");
       return;
     }
 
@@ -361,10 +455,29 @@ function ProjectRegistration() {
 
               <div className="project-registration-field">
                 <label htmlFor="projectSupervisor">Academic Supervisor</label>
-                <select id="projectSupervisor" value={supervisorId} onChange={(event) => { setSupervisorId(event.target.value); setMessage(""); }} required disabled={team?.supervisorAssignmentStatus === "accepted"}>
-                  <option value="">Select a supervisor</option>
-                  {getAllSupervisors().map((supervisor) => <option key={supervisor.id} value={supervisor.id}>{supervisor.name} · {supervisor.email}{supervisor.department ? ` · ${supervisor.department}` : ""}</option>)}
+                <select id="projectSupervisor" value={supervisorId} onChange={(event) => { setSupervisorId(event.target.value); setMessage(""); }} required disabled={team?.supervisorAssignmentStatus === "accepted" || areSupervisorsLoading || Boolean(supervisorLoadError)}>
+                  <option value="">{areSupervisorsLoading ? "Loading supervisors…" : "Select a supervisor"}</option>
+                  {supervisors.map((supervisor) => {
+                    const unavailable = supervisor.acceptingSupervision !== true;
+                    return (
+                      <option key={supervisor.id} value={supervisor.id} disabled={unavailable}>
+                        {supervisor.name}{supervisor.email ? ` · ${supervisor.email}` : ""}{supervisor.department ? ` · ${supervisor.department}` : ""}{unavailable ? " — Not accepting new projects" : ""}
+                      </option>
+                    );
+                  })}
                 </select>
+                {supervisorLoadError && (
+                  <>
+                    <small role="alert">{supervisorLoadError}</small>
+                    <button
+                      type="button"
+                      className="project-registration-retry-button"
+                      onClick={() => setSupervisorRetry((attempt) => attempt + 1)}
+                    >
+                      Retry loading supervisors
+                    </button>
+                  </>
+                )}
                 {(team?.supervisorAssignmentStatus === "pending") && <small>Your request is awaiting supervisor approval.</small>}
                 {(team?.supervisorAssignmentStatus === "rejected") && <small>Your previous request was declined. Select a supervisor to request again.</small>}
               </div>

@@ -5,48 +5,48 @@ import {
   Navigate,
   useLocation,
 } from "react-router-dom";
-
-import Login from "../pages/auth/Login";
-import Register from "../pages/auth/Register";
-import RoleSelection from "../pages/auth/RoleSelection";
-import SupervisorLogin from "../pages/auth/SupervisorLogin";
-import SupervisorRegister from "../pages/auth/SupervisorRegister";
-
-import StudentDashboard from "../pages/student/StudentDashboard";
-import CreateTeam from "../pages/student/CreateTeam";
-import MyTeam from "../pages/student/MyTeam";
-import Invitations from "../pages/student/Invitations";
-import ManageTeam from "../pages/student/ManageTeam";
-
-import MyTasks from "../pages/student/MyTasks";
-import ManageTasks from "../pages/student/ManageTasks";
-import TeamTasks from "../pages/student/TeamTasks";
-import TasksProgress from "../pages/student/TasksProgress";
-
-import ProjectRegistration from "../pages/student/ProjectRegistration";
-import SubmitProposal from "../pages/student/SubmitProposal";
-import ProposalStatus from "../pages/student/ProposalStatus";
-
-import Profile from "../pages/student/Profile";
-import Notifications from "../pages/student/Notifications";
-
+import { lazy, Suspense } from "react";
 import PlaceholderPage from "../components/common/PlaceholderPage";
 import RequireSupervisor from "../components/common/RequireSupervisor";
 import RequireStudent from "../components/common/RequireStudent";
-import SupervisorLayout from "../components/layout/SupervisorLayout";
-import SupervisorProjects from "../pages/supervisor/SupervisorProjects";
-import SupervisorProposals from "../pages/supervisor/SupervisorProposals";
-
-import SupervisorSubmissions from "../pages/supervisor/SupervisorSubmissions";
-import SupervisorDashboard from "../pages/supervisor/SupervisorDashboard";
-import SupervisorTeams from "../pages/supervisor/SupervisorTeams";
-import SupervisorTeamDetails from "../pages/supervisor/SupervisorTeamDetails";
-
-import SupervisorProfile from "../pages/supervisor/SupervisorProfile";
-import SupervisorNotifications from "../pages/supervisor/SupervisorNotifications";
-import SupervisorAssignments from "../pages/supervisor/SupervisorAssignments";
-
 import "../styles/shared.css";
+
+const Login = lazy(() => import("../pages/auth/Login"));
+const Register = lazy(() => import("../pages/auth/Register"));
+const RoleSelection = lazy(() => import("../pages/auth/RoleSelection"));
+const SupervisorLogin = lazy(() => import("../pages/auth/SupervisorLogin"));
+const SupervisorRegister = lazy(() => import("../pages/auth/SupervisorRegister"));
+const ForgotPassword = lazy(() => import("../pages/auth/ForgotPassword"));
+
+const StudentDashboard = lazy(() => import("../pages/student/StudentDashboard"));
+const CreateTeam = lazy(() => import("../pages/student/CreateTeam"));
+const MyTeam = lazy(() => import("../pages/student/MyTeam"));
+const Invitations = lazy(() => import("../pages/student/Invitations"));
+const ManageTeam = lazy(() => import("../pages/student/ManageTeam"));
+
+const MyTasks = lazy(() => import("../pages/student/MyTasks"));
+const ManageTasks = lazy(() => import("../pages/student/ManageTasks"));
+const TeamTasks = lazy(() => import("../pages/student/TeamTasks"));
+const TasksProgress = lazy(() => import("../pages/student/TasksProgress"));
+
+const ProjectRegistration = lazy(() => import("../pages/student/ProjectRegistration"));
+const SubmitProposal = lazy(() => import("../pages/student/SubmitProposal"));
+const ProposalStatus = lazy(() => import("../pages/student/ProposalStatus"));
+
+const Profile = lazy(() => import("../pages/student/Profile"));
+const Notifications = lazy(() => import("../pages/student/Notifications"));
+
+const SupervisorLayout = lazy(() => import("../components/layout/SupervisorLayout"));
+const SupervisorProjects = lazy(() => import("../pages/supervisor/SupervisorProjects"));
+const SupervisorProposals = lazy(() => import("../pages/supervisor/SupervisorProposals"));
+const SupervisorSubmissions = lazy(() => import("../pages/supervisor/SupervisorSubmissions"));
+const SupervisorDashboard = lazy(() => import("../pages/supervisor/SupervisorDashboard"));
+const SupervisorTeams = lazy(() => import("../pages/supervisor/SupervisorTeams"));
+const SupervisorTeamDetails = lazy(() => import("../pages/supervisor/SupervisorTeamDetails"));
+
+const SupervisorProfile = lazy(() => import("../pages/supervisor/SupervisorProfile"));
+const SupervisorNotifications = lazy(() => import("../pages/supervisor/SupervisorNotifications"));
+const SupervisorAssignments = lazy(() => import("../pages/supervisor/SupervisorAssignments"));
 
 function AppRoutes() {
   const location = useLocation();
@@ -56,7 +56,14 @@ function AppRoutes() {
       key={location.pathname}
       className="gradtrack-route-shell"
     >
-      <Routes>
+      <Suspense
+        fallback={
+          <div className="route-loading" role="status" aria-live="polite">
+            Loading page…
+          </div>
+        }
+      >
+        <Routes>
         {/* Main account selection */}
         <Route path="/" element={<RoleSelection />} />
 
@@ -67,7 +74,7 @@ function AppRoutes() {
 
         <Route
           path="/forgot-password"
-          element={<PlaceholderPage title="Forgot Password" />}
+          element={<ForgotPassword />}
         />
 
         {/* Supervisor login */}
@@ -227,7 +234,8 @@ function AppRoutes() {
           path="*"
           element={<PlaceholderPage title="Page Not Found" />}
         />
-      </Routes>
+        </Routes>
+      </Suspense>
     </div>
   );
 }

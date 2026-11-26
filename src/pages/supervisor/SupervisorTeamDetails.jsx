@@ -1,11 +1,20 @@
 import {
+  ArrowRightLeft,
   ArrowLeft,
+  AlertCircle,
   CalendarDays,
   ClipboardList,
+  Crown,
   FileText,
   GraduationCap,
+  Plus,
+  TriangleAlert,
+  UserMinus,
+  UserPlus,
+  X,
   UsersRound,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { MOCK_SUPERVISOR_TEAMS } from "../../data/mockSupervisorTeams";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
@@ -63,7 +72,342 @@ function TeamDetailsUnavailable({ title, message }) {
   );
 }
 
+function ManageMembersDialog({ team, availableTeams, onClose }) {
+  const [activeAction, setActiveAction] = useState("roster");
+  const [studentId, setStudentId] = useState("");
+  const [selectedMemberId, setSelectedMemberId] = useState("");
+  const [leaderId, setLeaderId] = useState(
+    team.members.find((member) => member.role === "Team Leader")?.universityId || ""
+  );
+  const [destinationTeamId, setDestinationTeamId] = useState("");
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") onClose();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  const selectedMember = team.members.find(
+    (member) => member.universityId === selectedMemberId
+  );
+
+  const actions = [
+    { id: "roster", label: "Member list", icon: UsersRound },
+    { id: "add", label: "Add student", icon: UserPlus },
+    { id: "remove", label: "Remove member", icon: UserMinus },
+    { id: "leader", label: "Change team leader", icon: Crown },
+    { id: "move", label: "Move student", icon: ArrowRightLeft },
+  ];
+
+  return (
+    <div
+      className="supervisor-members-modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="supervisor-members-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="supervisor-members-modal-title"
+      >
+        <header className="supervisor-members-modal-header">
+          <div>
+            <span className="supervisor-team-details-eyebrow">TEAM MANAGEMENT</span>
+            <h2 id="supervisor-members-modal-title">Manage Members</h2>
+            <p>{team.name} <span aria-hidden="true">·</span> {team.members.length} {team.members.length === 1 ? "student" : "students"}</p>
+          </div>
+          <button
+            className="supervisor-members-icon-button"
+            type="button"
+            onClick={onClose}
+            aria-label="Close member management"
+          >
+            <X size={19} />
+          </button>
+        </header>
+
+        <div className="supervisor-members-modal-content">
+          <nav className="supervisor-members-actions" aria-label="Member management actions">
+            {actions.map(({ id, label, icon: Icon }) => (
+              <button
+                className={`supervisor-members-action ${activeAction === id ? "active" : ""}`}
+                type="button"
+                key={id}
+                onClick={() => {
+                  setActiveAction(id);
+                  setConfirmingRemoval(false);
+                }}
+                aria-current={activeAction === id ? "page" : undefined}
+              >
+                <Icon size={16} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="supervisor-members-workspace">
+            {activeAction === "roster" && (
+              <div className="supervisor-members-roster-view">
+                <div className="supervisor-members-section-heading">
+                  <div>
+                    <h3>Current team members</h3>
+                    <p>Review each student’s university ID and team role.</p>
+                  </div>
+                  <span>{team.members.length} total</span>
+                </div>
+                <div className="supervisor-members-table-wrap">
+                  <table className="supervisor-members-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Student</th>
+                        <th scope="col">University ID</th>
+                        <th scope="col">Role</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {team.members.map((member) => (
+                        <tr key={member.universityId}>
+                          <td data-label="Student"><strong>{member.name}</strong></td>
+                          <td data-label="University ID">{member.universityId}</td>
+                          <td data-label="Role">
+                            <span className={`supervisor-team-member-role ${member.role === "Team Leader" ? "leader" : ""}`}>
+                              {member.role === "Team Leader" && <Crown size={12} />}
+                              {member.role}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {activeAction === "add" && (
+              <div className="supervisor-members-form-view">
+                <div className="supervisor-members-section-heading">
+                  <div>
+                    <h3>Add a student</h3>
+                    <p>Enter the university ID of the student to add to {team.name}.</p>
+                  </div>
+                  <UserPlus size={20} />
+                </div>
+                <label className="supervisor-members-field">
+                  <span>University ID</span>
+                  <input
+                    value={studentId}
+                    onChange={(event) => setStudentId(event.target.value)}
+                    placeholder="e.g. 202400123"
+                    autoComplete="off"
+                  />
+                </label>
+                <div className="supervisor-members-form-footer">
+                  <button className="supervisor-members-primary" type="button" disabled>
+                    <Plus size={15} /> Add student
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeAction === "remove" && (
+              <div className="supervisor-members-form-view">
+                <div className="supervisor-members-section-heading">
+                  <div>
+                    <h3>Remove a member</h3>
+                    <p>Choose a student currently listed in {team.name}.</p>
+                  </div>
+                  <UserMinus size={20} />
+                </div>
+                <label className="supervisor-members-field">
+                  <span>Team member</span>
+                  <select value={selectedMemberId} onChange={(event) => setSelectedMemberId(event.target.value)}>
+                    <option value="">Select a team member</option>
+                    {team.members.map((member) => (
+                      <option key={member.universityId} value={member.universityId}>
+                        {member.name} · {member.universityId}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="supervisor-members-form-footer">
+                  <button
+                    className="supervisor-members-danger"
+                    type="button"
+                    disabled={!selectedMember}
+                    onClick={() => setConfirmingRemoval(true)}
+                  >
+                    <UserMinus size={15} /> Remove member
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeAction === "leader" && (
+              <div className="supervisor-members-form-view">
+                <div className="supervisor-members-section-heading">
+                  <div>
+                    <h3>Change team leader</h3>
+                    <p>Select a current team member to become the team leader.</p>
+                  </div>
+                  <Crown size={20} />
+                </div>
+                <label className="supervisor-members-field">
+                  <span>New team leader</span>
+                  <select value={leaderId} onChange={(event) => setLeaderId(event.target.value)}>
+                    {team.members.map((member) => (
+                      <option key={member.universityId} value={member.universityId}>
+                        {member.name} · {member.universityId}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="supervisor-members-form-footer">
+                  <button className="supervisor-members-primary" type="button" disabled>
+                    <Crown size={15} /> Update team leader
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeAction === "move" && (
+              <div className="supervisor-members-form-view">
+                <div className="supervisor-members-section-heading">
+                  <div>
+                    <h3>Move a student</h3>
+                    <p>Choose a current member and an existing destination team.</p>
+                  </div>
+                  <ArrowRightLeft size={20} />
+                </div>
+                <label className="supervisor-members-field">
+                  <span>Student</span>
+                  <select value={selectedMemberId} onChange={(event) => setSelectedMemberId(event.target.value)}>
+                    <option value="">Select a team member</option>
+                    {team.members.map((member) => (
+                      <option key={member.universityId} value={member.universityId}>
+                        {member.name} · {member.universityId}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="supervisor-members-field">
+                  <span>Destination team</span>
+                  <select value={destinationTeamId} onChange={(event) => setDestinationTeamId(event.target.value)}>
+                    <option value="">Select a destination team</option>
+                    {availableTeams.filter((availableTeam) => availableTeam.id !== team.id).map((availableTeam) => (
+                      <option key={availableTeam.id} value={availableTeam.id}>
+                        {availableTeam.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="supervisor-members-form-footer">
+                  <button className="supervisor-members-primary" type="button" disabled>
+                    <ArrowRightLeft size={15} /> Move student
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {confirmingRemoval && selectedMember && (
+          <div className="supervisor-members-confirm-backdrop">
+            <section className="supervisor-members-confirm" role="alertdialog" aria-modal="true" aria-labelledby="supervisor-members-confirm-title">
+              <div className="supervisor-members-confirm-icon"><AlertCircle size={22} /></div>
+              <h3 id="supervisor-members-confirm-title">Remove {selectedMember.name}?</h3>
+              <p>This student will be removed from {team.name} once member management is connected.</p>
+              <div className="supervisor-members-confirm-actions">
+                <button className="supervisor-members-secondary" type="button" onClick={() => setConfirmingRemoval(false)}>Cancel</button>
+                <button className="supervisor-members-danger" type="button" disabled>Confirm removal</button>
+              </div>
+            </section>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function DissolveTeamDialog({ team, onClose }) {
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") onClose();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      className="supervisor-dissolve-dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="supervisor-dissolve-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="supervisor-dissolve-dialog-title"
+        aria-describedby="supervisor-dissolve-dialog-description"
+      >
+        <header className="supervisor-dissolve-dialog-header">
+          <div className="supervisor-dissolve-dialog-icon" aria-hidden="true">
+            <TriangleAlert size={22} />
+          </div>
+          <button
+            className="supervisor-members-icon-button"
+            type="button"
+            onClick={onClose}
+            aria-label="Close dissolve team confirmation"
+          >
+            <X size={19} />
+          </button>
+        </header>
+
+        <div className="supervisor-dissolve-dialog-body">
+          <span className="supervisor-team-details-eyebrow">TEAM ACTION</span>
+          <h2 id="supervisor-dissolve-dialog-title">Dissolve {team.name}?</h2>
+          <p id="supervisor-dissolve-dialog-description" className="supervisor-dissolve-dialog-intro">
+            Review the expected effects of dissolving this team:
+          </p>
+          <ul className="supervisor-dissolve-consequences">
+            <li>Team status becomes <strong>"Dissolved"</strong>.</li>
+            <li>All student memberships in the team end.</li>
+            <li>Student accounts remain active and are not deleted.</li>
+            <li>The graduation project and all project data, documents, and submissions are preserved.</li>
+            <li>Project status becomes <strong>"Pending Supervisor Review"</strong>.</li>
+            <li>The dissolved team cannot accept new members.</li>
+          </ul>
+        </div>
+
+        <footer className="supervisor-dissolve-dialog-footer">
+          <button className="supervisor-members-secondary" type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            className="supervisor-dissolve-confirm-button"
+            type="button"
+            onClick={onClose}
+          >
+            Dissolve Team
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
 function SupervisorTeamDetails() {
+  const [isManagingMembers, setIsManagingMembers] = useState(false);
+  const [isConfirmingDissolve, setIsConfirmingDissolve] = useState(false);
   const { teamId } = useParams();
   const supervisor = getSupervisorSession();
   const team = MOCK_SUPERVISOR_TEAMS.find(
@@ -90,6 +434,9 @@ function SupervisorTeamDetails() {
 
   const assignedSupervisor = getAllSupervisors().find(
     (item) => String(item.id) === String(team.supervisorId)
+  );
+  const availableTeams = MOCK_SUPERVISOR_TEAMS.filter((item) =>
+    teamIsAssigned(item, supervisor?.id)
   );
 
   return (
@@ -185,8 +532,18 @@ function SupervisorTeamDetails() {
               this team
             </p>
           </div>
-          <div className="supervisor-team-details-panel-icon">
-            <GraduationCap size={20} />
+          <div className="supervisor-team-members-heading-actions">
+            <button
+              className="supervisor-team-manage-members-button"
+              type="button"
+              onClick={() => setIsManagingMembers(true)}
+            >
+              <UsersRound size={15} />
+              Manage Members
+            </button>
+            <div className="supervisor-team-details-panel-icon">
+              <GraduationCap size={20} />
+            </div>
           </div>
         </div>
 
@@ -228,6 +585,14 @@ function SupervisorTeamDetails() {
         </div>
       </section>
 
+      {isManagingMembers && (
+        <ManageMembersDialog
+          team={team}
+          availableTeams={availableTeams}
+          onClose={() => setIsManagingMembers(false)}
+        />
+      )}
+
       <section
         className="supervisor-team-details-panel"
         aria-labelledby="supervisor-team-project-title"
@@ -267,6 +632,33 @@ function SupervisorTeamDetails() {
           </article>
         </div>
       </section>
+
+      <section className="supervisor-team-danger-zone" aria-labelledby="supervisor-team-danger-title">
+        <div className="supervisor-team-danger-copy">
+          <div className="supervisor-team-danger-icon" aria-hidden="true">
+            <TriangleAlert size={18} />
+          </div>
+          <div>
+            <h3 id="supervisor-team-danger-title">Team actions</h3>
+            <p>Dissolve this team and end its student memberships.</p>
+          </div>
+        </div>
+        <button
+          className="supervisor-team-dissolve-button"
+          type="button"
+          onClick={() => setIsConfirmingDissolve(true)}
+        >
+          <TriangleAlert size={15} />
+          Dissolve Team
+        </button>
+      </section>
+
+      {isConfirmingDissolve && (
+        <DissolveTeamDialog
+          team={team}
+          onClose={() => setIsConfirmingDissolve(false)}
+        />
+      )}
     </div>
   );
 }

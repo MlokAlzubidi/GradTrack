@@ -105,6 +105,33 @@
   box-shadow: 0 0 0 3px rgba(82, 119, 96, 0.12);
 }
 
+.project-registration-field select option:disabled {
+  color: #929a90;
+}
+
+.project-registration-field small[role="alert"] {
+  color: #914b37;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.project-registration-retry-button {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #426b50;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.project-registration-retry-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .project-registration-card form > button {
   width: 100%;
   min-height: 49px;

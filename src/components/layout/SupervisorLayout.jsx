@@ -23,7 +23,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth } from "../../context/AuthContextState.js";
 import "./SupervisorLayout.css";
 
 const NOTIFICATIONS_KEY = "gradtrack-notifications";
@@ -117,12 +117,6 @@ function SupervisorLayout() {
       );
     };
   }, []);
-
-  // Close expanded menus after navigating to another page.
-  useEffect(() => {
-    setMobileMenuOpen(false);
-    setReviewsOpen(false);
-  }, [location.pathname]);
 
   // Logout supervisor
   async function handleLogout() {

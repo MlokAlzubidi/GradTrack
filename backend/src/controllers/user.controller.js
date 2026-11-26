@@ -43,10 +43,43 @@ export const getMe = async (req, res) => {
 };
 
 
+// List real supervisor accounts with only the fields needed by project registration.
+export const listSupervisors = async (req, res) => {
+    try {
+        const supervisors = await User.find({ role: "supervisor" })
+            .select("_id fullName acceptingSupervision")
+            .sort({ fullName: 1 });
+
+        return res.status(200).json({
+            success: true,
+            supervisors: supervisors.map((supervisor) => ({
+                id: supervisor._id.toString(),
+                name: supervisor.fullName,
+                acceptingSupervision: supervisor.acceptingSupervision === true
+            }))
+        });
+    } catch (error) {
+        console.error("List supervisors error:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve supervisors."
+        });
+    }
+};
+
+
 // Update the currently authenticated user's profile
 export const updateMe = async (req, res) => {
     try {
-        const { fullName, email } = req.body;
+        const { fullName, email, acceptingSupervision } = req.body;
+
+        if (acceptingSupervision !== undefined && req.user.role !== "supervisor") {
+            return res.status(403).json({
+                success: false,
+                message: "Only supervisors can update supervision availability."
+            });
+        }
 
         const user = await User.findById(req.user.userId);
 
@@ -68,6 +101,10 @@ export const updateMe = async (req, res) => {
             } else {
                 user.email = email.trim().toLowerCase();
             }
+        }
+
+        if (acceptingSupervision !== undefined) {
+            user.acceptingSupervision = acceptingSupervision;
         }
 
         // Save changes with Mongoose validation

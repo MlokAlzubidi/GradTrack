@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth } from "../../context/AuthContextState.js";
+import { getAllMockStudents, updateMockStudentProfile } from "../../data/mockData.js";
 import "./Profile.css";
 
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
@@ -65,6 +66,28 @@ function getCurrentTeam(student) {
   );
 }
 
+function updateLocalTeamMemberName(studentId, name) {
+  const teams = readLocalArray(TEAMS_STORAGE_KEY);
+  const updatedTeams = teams.map((item) => {
+    const updatedItem = { ...item };
+
+    if (updatedItem.leaderId === studentId) {
+      updatedItem.leaderName = name;
+    }
+
+    if (Array.isArray(updatedItem.members)) {
+      updatedItem.members = updatedItem.members.map((member) => {
+        const memberId = member.universityId || member.id;
+        return memberId === studentId ? { ...member, name } : member;
+      });
+    }
+
+    return updatedItem;
+  });
+
+  localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(updatedTeams));
+}
+
 function getApiErrorMessage(error, fallback) {
   const responseData = error.response?.data;
   const validationErrors = responseData?.errors
@@ -75,7 +98,7 @@ function getApiErrorMessage(error, fallback) {
 }
 
 function Profile() {
-  const { user: authUser, setSession } = useAuth();
+  const { user: authUser, token, setSession, updateDemoStudentSession } = useAuth();
   const [student, setStudent] = useState(null);
   const [team, setTeam] = useState(() =>
     getCurrentTeam(readCurrentStudent())
@@ -107,6 +130,41 @@ function Profile() {
     async function loadProfile() {
       setIsLoadingProfile(true);
       setProfileError("");
+      setStudent(null);
+
+      if (!token && authUser?.isDemo === true && authUser.role === "student") {
+        const demoStudent = getAllMockStudents().find(
+          (item) => String(item.universityId) === String(authUser.universityId)
+        );
+        if (!demoStudent) {
+          setProfileError("The demo student profile could not be found. Please sign in again.");
+          setIsLoadingProfile(false);
+          return;
+        }
+
+        const currentStudent = {
+          id: demoStudent.universityId,
+          universityId: demoStudent.universityId,
+          name: demoStudent.name,
+          email: demoStudent.email || "",
+          role: "student",
+          teamStatus: demoStudent.teamStatus || "no-team",
+          teamId: demoStudent.teamId || null,
+          isDemo: true,
+        };
+        setStudent(currentStudent);
+        setTeam(getCurrentTeam(currentStudent));
+        setEditedName(currentStudent.name || "");
+        setEditedEmail(currentStudent.email);
+        setIsLoadingProfile(false);
+        return;
+      }
+
+      if (!token || authUser?.role !== "student" || authUser?.isDemo) {
+        setProfileError("A valid authenticated student session is required. Please sign in again.");
+        setIsLoadingProfile(false);
+        return;
+      }
 
       try {
         const response = await api.get("/users/me");
@@ -147,7 +205,7 @@ function Profile() {
     return () => {
       isCurrent = false;
     };
-  }, [profileRetry, setSession]);
+  }, [authUser?.isDemo, authUser?.role, authUser?.universityId, profileRetry, setSession, token]);
 
   const studentId = student?.universityId || "";
   const isLeader = Boolean(team && team.leaderId === studentId);
@@ -204,6 +262,32 @@ function Profile() {
     try {
       setIsSavingProfile(true);
 
+      if (student?.isDemo) {
+        const updatedDemoStudent = updateMockStudentProfile(studentId, {
+          name: trimmedName,
+          email: editedEmail.trim(),
+        });
+        if (!updatedDemoStudent || !updateDemoStudentSession(updatedDemoStudent)) {
+          throw new Error("Your demo profile could not be updated. Please sign in again.");
+        }
+
+        const updatedStudent = {
+          ...student,
+          name: updatedDemoStudent.name,
+          email: updatedDemoStudent.email || "",
+        };
+        updateLocalTeamMemberName(studentId, trimmedName);
+        sessionStorage.setItem(CURRENT_STUDENT_KEY, JSON.stringify(updatedStudent));
+        setStudent(updatedStudent);
+        setTeam(getCurrentTeam(updatedStudent));
+        setEditedName(trimmedName);
+        setEditedEmail(updatedStudent.email);
+        setIsEditing(false);
+        setMessage("Demo profile updated in this browser.");
+        setMessageType("success");
+        return;
+      }
+
       const response = await api.patch("/users/me", {
         fullName: trimmedName,
         email: editedEmail.trim(),
@@ -221,32 +305,7 @@ function Profile() {
       };
 
       // Update the member and leader names in the shared team record.
-      const teams = readLocalArray(TEAMS_STORAGE_KEY);
-
-      const updatedTeams = teams.map((item) => {
-        const updatedItem = { ...item };
-
-        if (updatedItem.leaderId === studentId) {
-          updatedItem.leaderName = trimmedName;
-        }
-
-        if (Array.isArray(updatedItem.members)) {
-          updatedItem.members = updatedItem.members.map((member) => {
-            const memberId = member.universityId || member.id;
-
-            return memberId === studentId
-              ? { ...member, name: trimmedName }
-              : member;
-          });
-        }
-
-        return updatedItem;
-      });
-
-      localStorage.setItem(
-        TEAMS_STORAGE_KEY,
-        JSON.stringify(updatedTeams)
-      );
+      updateLocalTeamMemberName(studentId, trimmedName);
 
       // Update current student session.
       sessionStorage.setItem(
@@ -292,6 +351,12 @@ function Profile() {
       setPasswordMessage(
         "New password must be different from your current password."
       );
+      setPasswordMessageType("error");
+      return;
+    }
+
+    if (student?.isDemo) {
+      setPasswordMessage("Password changes are available for backend-authenticated accounts only.");
       setPasswordMessageType("error");
       return;
     }
