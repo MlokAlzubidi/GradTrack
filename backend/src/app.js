@@ -1,6 +1,8 @@
 import express from "express";
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
+import teamRoutes from "./routes/team.routes.js";
+import invitationRoutes from "./routes/invitation.routes.js";
 import helmet from "helmet";
 import cors from "cors";
 
@@ -23,6 +25,8 @@ const createApp = () => {
     // Routes
     app.use("/api/auth", authRoutes);
     app.use("/api/users", userRoutes);
+    app.use("/api/teams", teamRoutes);
+    app.use("/api/invitations", invitationRoutes);
 
     // Health Check
     app.get("/", (req, res) => {
