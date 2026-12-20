@@ -3,6 +3,12 @@ import Task from "../models/task.model.js";
 import Team from "../models/team.model.js";
 import User from "../models/user.model.js";
 
+const createServiceError = (message, statusCode) => {
+    const error = new Error(message);
+    error.statusCode = statusCode;
+    return error;
+};
+
 // Create task service with injectable dependencies
 export const createTaskService = ({
     TaskModel,
@@ -12,38 +18,36 @@ export const createTaskService = ({
 
     // Create a new task - Team Leader only
     const createTask = async (taskData, userId) => {
-
-        // 1. Check if team exists
         const team = await TeamModel.findById(taskData.team);
 
         if (!team) {
-            throw new Error("Team not found");
+            throw createServiceError("Team not found", 404);
         }
 
-        // 2. Check if requester is the team leader
         if (!team.isLeader(userId)) {
-            throw new Error("Only the team leader can create tasks");
+            throw createServiceError(
+                "Only the team leader can create tasks",
+                403
+            );
         }
 
-        // 3. Check if assigned user exists
         const user = await UserModel.findById(taskData.assignedTo);
 
         if (!user) {
-            throw new Error("User not found");
+            throw createServiceError("User not found", 404);
         }
 
-        // 4. Check if assigned user belongs to the team
         const isMember =
             team.isLeader(taskData.assignedTo) ||
             team.hasMember(taskData.assignedTo);
 
         if (!isMember) {
-            throw new Error(
-                "Assigned user is not a member of this team"
+            throw createServiceError(
+                "Assigned user is not a member of this team",
+                400
             );
         }
 
-        // 5. Create and save task
         const task = new TaskModel(taskData);
 
         await task.save();
@@ -63,11 +67,14 @@ export const createTaskService = ({
         const team = await TeamModel.findById(teamId);
 
         if (!team) {
-            throw new Error("Team not found");
+            throw createServiceError("Team not found", 404);
         }
 
         if (!team.isLeader(userId)) {
-            throw new Error("Only the team leader can view team tasks");
+            throw createServiceError(
+                "Only the team leader can view team tasks",
+                403
+            );
         }
 
         return await TaskModel.find({
@@ -80,17 +87,20 @@ export const createTaskService = ({
         const task = await TaskModel.findById(taskId);
 
         if (!task) {
-            throw new Error("Task not found");
+            throw createServiceError("Task not found", 404);
         }
 
         const team = await TeamModel.findById(task.team);
 
         if (!team) {
-            throw new Error("Team not found");
+            throw createServiceError("Team not found", 404);
         }
 
         if (!team.isLeader(userId)) {
-            throw new Error("Only the team leader can update tasks");
+            throw createServiceError(
+                "Only the team leader can update tasks",
+                403
+            );
         }
 
         return await TaskModel.findByIdAndUpdate(
@@ -102,69 +112,53 @@ export const createTaskService = ({
             }
         );
     };
+
+    // Open task - Assigned member only
     const openTask = async (taskId, userId) => {
-    const task = await TaskModel.findById(taskId);
+        const task = await TaskModel.findById(taskId);
 
-    if (!task) {
-        throw new Error("Task not found");
-    }
+        if (!task) {
+            throw createServiceError("Task not found", 404);
+        }
 
-    if (task.assignedTo.toString() !== String(userId)) {
-        throw new Error("You are not assigned to this task");
-    }
+        if (task.assignedTo.toString() !== String(userId)) {
+            throw createServiceError(
+                "You are not assigned to this task",
+                403
+            );
+        }
 
-    if (task.status === "open") {
-        task.status = "in_progress";
-        await task.save();
-    }
+        if (task.status === "open") {
+            task.status = "in_progress";
+            await task.save();
+        }
 
-    return task;
-};
-
+        return task;
+    };
 
     // Delete task - Team Leader only
     const deleteTask = async (taskId, userId) => {
         const task = await TaskModel.findById(taskId);
 
         if (!task) {
-            throw new Error("Task not found");
+            throw createServiceError("Task not found", 404);
         }
 
         const team = await TeamModel.findById(task.team);
 
         if (!team) {
-            throw new Error("Team not found");
+            throw createServiceError("Team not found", 404);
         }
 
         if (!team.isLeader(userId)) {
-            throw new Error("Only the team leader can delete tasks");
+            throw createServiceError(
+                "Only the team leader can delete tasks",
+                403
+            );
         }
 
         return await TaskModel.findByIdAndDelete(taskId);
     };
-    // Update task status - Team Leader only
-const updateTaskStatus = async (taskId, status, userId) => {
-    const task = await TaskModel.findById(taskId);
-
-    if (!task) {
-        throw new Error("Task not found");
-    }
-
-    const team = await TeamModel.findById(task.team);
-
-    if (!team) {
-        throw new Error("Team not found");
-    }
-
-    if (!team.isLeader(userId)) {
-        throw new Error("Only the team leader can update task status");
-    }
-
-    task.status = status;
-    await task.save();
-
-    return task;
-};
 
     return {
         createTask,
@@ -172,8 +166,7 @@ const updateTaskStatus = async (taskId, status, userId) => {
         getTeamTasks,
         updateTask,
         openTask,
-        deleteTask,
-        updateTaskStatus
+        deleteTask
     };
 };
 
@@ -190,4 +183,3 @@ export const getTeamTasks = taskService.getTeamTasks;
 export const updateTask = taskService.updateTask;
 export const openTask = taskService.openTask;
 export const deleteTask = taskService.deleteTask;
-export const updateTaskStatus = taskService.updateTaskStatus;
