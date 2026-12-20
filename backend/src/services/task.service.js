@@ -142,6 +142,29 @@ export const createTaskService = ({
 
         return await TaskModel.findByIdAndDelete(taskId);
     };
+    // Update task status - Team Leader only
+const updateTaskStatus = async (taskId, status, userId) => {
+    const task = await TaskModel.findById(taskId);
+
+    if (!task) {
+        throw new Error("Task not found");
+    }
+
+    const team = await TeamModel.findById(task.team);
+
+    if (!team) {
+        throw new Error("Team not found");
+    }
+
+    if (!team.isLeader(userId)) {
+        throw new Error("Only the team leader can update task status");
+    }
+
+    task.status = status;
+    await task.save();
+
+    return task;
+};
 
     return {
         createTask,
@@ -149,7 +172,8 @@ export const createTaskService = ({
         getTeamTasks,
         updateTask,
         openTask,
-        deleteTask
+        deleteTask,
+        updateTaskStatus
     };
 };
 
@@ -166,3 +190,4 @@ export const getTeamTasks = taskService.getTeamTasks;
 export const updateTask = taskService.updateTask;
 export const openTask = taskService.openTask;
 export const deleteTask = taskService.deleteTask;
+export const updateTaskStatus = taskService.updateTaskStatus;
