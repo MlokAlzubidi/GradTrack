@@ -1,4 +1,19 @@
 import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  BarChart3,
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  FileText,
+  FolderKanban,
+  Mail,
+  Plus,
+  Send,
+  Sparkles,
+  Upload,
+  UsersRound,
+} from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
 import "./StudentDashboard.css";
 
@@ -156,7 +171,7 @@ function StudentDashboard() {
   const actions = !hasTeam
     ? [
         {
-          icon: "＋",
+          icon: UsersRound,
           title: "Create a Team",
           description:
             "Start your graduation project journey by creating a team.",
@@ -164,7 +179,7 @@ function StudentDashboard() {
           label: "Create Team",
         },
         {
-          icon: "↗",
+          icon: Mail,
           title: "Team Invitations",
           description:
             "Review invitations sent to your university ID.",
@@ -175,7 +190,7 @@ function StudentDashboard() {
     : isLeader
       ? [
           {
-            icon: "♧",
+            icon: UsersRound,
             title: "Manage Team",
             description:
               "View team members and manage your team.",
@@ -183,7 +198,7 @@ function StudentDashboard() {
             label: "Manage Team",
           },
           {
-            icon: "▤",
+            icon: ClipboardCheck,
             title: "Team Tasks",
             description:
               "Review every task and shared deliverable.",
@@ -191,7 +206,7 @@ function StudentDashboard() {
             label: "View Team Tasks",
           },
           {
-            icon: "✓",
+            icon: CheckCircle2,
             title: "Manage Tasks",
             description:
               "Create tasks and assign them to yourself or your members.",
@@ -199,7 +214,7 @@ function StudentDashboard() {
             label: "Manage Tasks",
           },
           {
-            icon: "↗",
+            icon: BarChart3,
             title: "Tasks & Progress",
             description:
               "Monitor completion, workload, and overdue tasks.",
@@ -207,7 +222,7 @@ function StudentDashboard() {
             label: "View Progress",
           },
           {
-            icon: "▤",
+            icon: FileText,
             title: "Project Registration",
             description:
               "Open your graduation project registration.",
@@ -215,7 +230,7 @@ function StudentDashboard() {
             label: "Open Registration",
           },
           {
-            icon: "↥",
+            icon: Upload,
             title: "Submit Proposal",
             description:
               "Submit or revise the project proposal.",
@@ -225,7 +240,7 @@ function StudentDashboard() {
         ]
       : [
           {
-            icon: "♧",
+            icon: UsersRound,
             title: "My Team",
             description:
               "View your team and its members.",
@@ -233,7 +248,7 @@ function StudentDashboard() {
             label: "View Team",
           },
           {
-            icon: "✓",
+            icon: CheckCircle2,
             title: "My Tasks",
             description:
               "Review assigned tasks and update their status.",
@@ -241,7 +256,7 @@ function StudentDashboard() {
             label: "View My Tasks",
           },
           {
-            icon: "▤",
+            icon: ClipboardCheck,
             title: "Team Tasks",
             description:
               "Explore tasks and deliverables shared by teammates.",
@@ -249,7 +264,7 @@ function StudentDashboard() {
             label: "View Team Tasks",
           },
           {
-            icon: "↥",
+            icon: FileText,
             title: "Proposal Status & Feedback",
             description:
               "Read the proposal status and supervisor feedback.",
@@ -288,6 +303,114 @@ function StudentDashboard() {
             </p>
           </div>
 
+          <svg className="dashboard-header-waves" viewBox="0 0 1100 180" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="dashboard-wave-lower" x1="0" y1="0" x2="1" y2="0.2">
+                <stop offset="0%" stopColor="#78927b" stopOpacity="0.02" />
+                <stop offset="48%" stopColor="#78927b" stopOpacity="0.3" />
+                <stop offset="100%" stopColor="#d9e7d8" stopOpacity="0.12" />
+              </linearGradient>
+              <linearGradient id="dashboard-wave-upper" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#78927b" stopOpacity="0.02" />
+                <stop offset="100%" stopColor="#78927b" stopOpacity="0.24" />
+              </linearGradient>
+              <linearGradient id="dashboard-wave-shadow" x1="0" y1="0" x2="0.8" y2="1">
+                <stop offset="0%" stopColor="#527760" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="#294638" stopOpacity="0.04" />
+              </linearGradient>
+            </defs>
+            <path d="M0 148C165 145 287 164 420 146C537 130 609 77 712 79C812 81 858 126 948 116C1017 108 1060 83 1100 79V180H0Z" fill="url(#dashboard-wave-lower)" />
+            <path d="M0 164C203 159 313 176 444 157C546 142 601 111 676 114C767 118 821 164 917 156C1001 150 1045 128 1100 124V180H0Z" fill="url(#dashboard-wave-shadow)" />
+            <path d="M613 0C686 32 715 76 786 91C882 111 970 48 1100 27V0Z" fill="url(#dashboard-wave-upper)" />
+          </svg>
+
+          <div className="dashboard-hero-art" aria-hidden="true">
+            <svg
+              className="dashboard-hero-svg"
+              viewBox="0 0 200 160"
+              preserveAspectRatio="none"
+              focusable="false"
+            >
+              <defs>
+                <linearGradient id="dashboard-cap-top" x1="0.08" y1="0.12" x2="0.94" y2="0.9">
+                  <stop offset="0%" stopColor="#78927b" />
+                  <stop offset="16%" stopColor="#527760" />
+                  <stop offset="52%" stopColor="#355b43" />
+                  <stop offset="100%" stopColor="#203d2b" />
+                </linearGradient>
+                <linearGradient id="dashboard-cap-crown" x1="0.15" y1="0" x2="0.8" y2="1">
+                  <stop offset="0%" stopColor="#527760" />
+                  <stop offset="30%" stopColor="#355b43" />
+                  <stop offset="74%" stopColor="#294638" />
+                  <stop offset="100%" stopColor="#203d2b" />
+                </linearGradient>
+                <linearGradient id="dashboard-cap-bevel" x1="0" y1="0" x2="0.5" y2="1">
+                  <stop offset="0%" stopColor="#527760" />
+                  <stop offset="100%" stopColor="#294638" />
+                </linearGradient>
+                <linearGradient id="dashboard-cap-gold" x1="0" y1="0" x2="1" y2="0.25">
+                  <stop offset="0%" stopColor="#80652e" />
+                  <stop offset="36%" stopColor="#c2b78d" />
+                  <stop offset="58%" stopColor="#f5f0df" />
+                  <stop offset="100%" stopColor="#c2b78d" />
+                </linearGradient>
+                <filter id="dashboard-cap-shadow" x="-35%" y="-100%" width="170%" height="300%">
+                  <feGaussianBlur stdDeviation="5" />
+                </filter>
+              </defs>
+
+              <g fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.96">
+                <path d="M54 143C33 126 23 103 28 80" stroke="#c2b78d" strokeWidth="2.2" />
+                <path d="M151 143C174 126 187 103 182 80" stroke="#c2b78d" strokeWidth="2.2" />
+              </g>
+              <g>
+                <path d="M45 135C34 134 27 128 24 120C35 121 42 126 45 135Z" fill="#c2b78d" />
+                <path d="M34 119C25 115 21 108 22 100C31 103 36 110 34 119Z" fill="#d9e7d8" />
+                <path d="M29 101C22 94 22 86 26 79C33 86 34 94 29 101Z" fill="#c2b78d" />
+                <path d="M47 123C40 115 40 107 45 101C50 109 51 117 47 123Z" fill="#d9e7d8" />
+                <path d="M160 135C171 134 178 128 181 120C170 121 163 126 160 135Z" fill="#c2b78d" />
+                <path d="M171 119C180 115 184 108 183 100C174 103 169 110 171 119Z" fill="#d9e7d8" />
+                <path d="M178 101C185 94 185 86 181 79C174 86 173 94 178 101Z" fill="#c2b78d" />
+                <path d="M158 123C165 115 165 107 160 101C155 109 154 117 158 123Z" fill="#d9e7d8" />
+              </g>
+
+              <ellipse cx="98" cy="146" rx="61" ry="8" fill="#203d2b" opacity="0.5" filter="url(#dashboard-cap-shadow)" />
+              <path
+                d="M63 88 137 88 132 112Q128 135 100 143Q72 135 68 112Z"
+                fill="url(#dashboard-cap-crown)"
+                stroke="#203d2b"
+                strokeWidth="2.2"
+              />
+              <path d="M72 111Q100 123 128 111" fill="none" stroke="#78927b" strokeWidth="2" opacity="0.68" />
+              <path d="M78 130Q100 138 122 130" fill="none" stroke="#d9e7d8" strokeWidth="1.2" opacity="0.22" />
+              <path
+                d="M16 81 100 112 184 81 179 93 100 124 21 93Z"
+                fill="url(#dashboard-cap-bevel)"
+                stroke="#203d2b"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M16 78 100 48 184 78 100 110Z"
+                fill="url(#dashboard-cap-top)"
+                stroke="#d9e7d8"
+                strokeWidth="1.6"
+              />
+              <path d="M25 78 100 51 175 78 100 106Z" fill="none" stroke="#d9e7d8" strokeWidth="1" opacity="0.38" />
+              <path d="M42 77 100 56 158 77" fill="none" stroke="#fffefa" strokeWidth="1.6" opacity="0.34" />
+              <path d="M25 82 100 109 175 82" fill="none" stroke="#78927b" strokeWidth="1.1" opacity="0.58" />
+
+              <circle cx="184" cy="78" r="4" fill="url(#dashboard-cap-gold)" stroke="#80652e" strokeWidth="1" />
+              <path d="M184 79C178 87 176 95 178 106" fill="none" stroke="#c2b78d" strokeWidth="3" strokeLinecap="round" />
+              <path d="M172 103Q178 99 184 103L183 131Q179 138 173 132Z" fill="url(#dashboard-cap-gold)" stroke="#80652e" strokeWidth="1.1" />
+              <path d="M174 107 174 132M177 105 177 136M180 105 180 136M183 107 182 132" fill="none" stroke="#80652e" strokeWidth="1.1" strokeLinecap="round" />
+
+              <g fill="#c2b78d">
+                <path d="M45 58 47 51 49 58 56 60 49 62 47 69 45 62 38 60Z" />
+                <path d="M61 72 62.5 67 64 72 69 73.5 64 75 62.5 80 61 75 56 73.5Z" />
+              </g>
+            </svg>
+          </div>
+
           <span className={`dashboard-role ${teamStatus}`}>
             {isLeader
               ? "Team Leader"
@@ -299,7 +422,7 @@ function StudentDashboard() {
 
         <section className="dashboard-status">
           <div className="dashboard-status-icon">
-            {hasTeam ? "✓" : "＋"}
+            {hasTeam ? <Check size={29} strokeWidth={3} /> : <Plus size={29} />}
           </div>
 
           <div className="dashboard-status-copy">
@@ -330,6 +453,15 @@ function StudentDashboard() {
             )}
           </div>
 
+          {hasTeam && (
+            <UsersRound
+              className="dashboard-status-art"
+              size={76}
+              strokeWidth={1.35}
+              aria-hidden="true"
+            />
+          )}
+
           <Link
             className="dashboard-status-link"
             to={
@@ -345,7 +477,7 @@ function StudentDashboard() {
               : isLeader
                 ? "Manage Team"
                 : "View My Team"}
-            <span aria-hidden="true"> →</span>
+            <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </section>
 
@@ -361,8 +493,9 @@ function StudentDashboard() {
             <article className="dashboard-overview-card">
               <div className="dashboard-overview-top">
                 <span className="dashboard-overview-icon">
-                  ♧
+                  <UsersRound size={23} />
                 </span>
+                <UsersRound className="dashboard-overview-art" size={67} aria-hidden="true" />
 
                 <span className="dashboard-muted-label">
                   TEAM
@@ -399,8 +532,9 @@ function StudentDashboard() {
             <article className="dashboard-overview-card">
               <div className="dashboard-overview-top">
                 <span className="dashboard-overview-icon">
-                  ✓
+                  <ClipboardCheck size={23} />
                 </span>
+                <ClipboardCheck className="dashboard-overview-art" size={68} aria-hidden="true" />
 
                 <span className="dashboard-muted-label">
                   TASKS
@@ -436,8 +570,9 @@ function StudentDashboard() {
             <article className="dashboard-overview-card">
               <div className="dashboard-overview-top">
                 <span className="dashboard-overview-icon">
-                  ▤
+                  <FolderKanban size={23} />
                 </span>
+                <FolderKanban className="dashboard-overview-art" size={68} aria-hidden="true" />
 
                 <span className="dashboard-muted-label">
                   PROJECT
@@ -484,19 +619,17 @@ function StudentDashboard() {
                 className="dashboard-action-card"
                 key={action.title}
               >
-                <span
-                  className="dashboard-action-icon"
-                  aria-hidden="true"
-                >
-                  {action.icon}
+                <span className="dashboard-action-icon" aria-hidden="true">
+                  <action.icon size={23} strokeWidth={2.4} />
                 </span>
+                <action.icon className="dashboard-action-art" size={62} strokeWidth={1.4} aria-hidden="true" />
 
                 <h3>{action.title}</h3>
                 <p>{action.description}</p>
 
                 <Link to={action.link}>
                   {action.label}
-                  <span aria-hidden="true"> →</span>
+                  <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               </article>
             ))}
@@ -504,7 +637,9 @@ function StudentDashboard() {
         </section>
 
         <footer className="dashboard-footer">
-          <span className="dashboard-footer-icon">✦</span>
+          <span className="dashboard-footer-icon"><Sparkles size={20} /></span>
+
+          <Send className="dashboard-footer-art" size={62} strokeWidth={1.35} aria-hidden="true" />
 
           <p>
             <strong>Stay organized, one step at a time.</strong>

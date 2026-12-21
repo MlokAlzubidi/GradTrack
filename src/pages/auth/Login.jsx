@@ -6,6 +6,7 @@ import "./Login.css";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContextState.js";
 import { getAllMockStudents } from "../../data/mockData.js";
+import { DEMO_MODE_ENABLED } from "../../config/demoMode.js";
 
 function Login() {
   const navigate = useNavigate();
@@ -32,14 +33,15 @@ function Login() {
     setIsLoading(true);
 
     try {
-      const demoStudent = getAllMockStudents().find(
+      // هاي مطابقة حسابات الطلاب التجريبية، وموقوفة مؤقتًا.
+      const demoStudent = DEMO_MODE_ENABLED && getAllMockStudents().find(
         (student) =>
           student.role === "student" &&
           String(student.universityId) === universityId &&
           student.password === password
       );
 
-      if (demoStudent) {
+      if (DEMO_MODE_ENABLED && demoStudent) {
         if (!startDemoStudentSession(demoStudent)) {
           throw new Error("Could not start the demo student session.");
         }

@@ -9,6 +9,7 @@ import {
   authenticateDemoSupervisor,
   getDemoSupervisorByStaffId,
 } from "../../utils/demoSupervisors.js";
+import { DEMO_MODE_ENABLED } from "../../config/demoMode.js";
 import "./Login.css";
 
 function SupervisorLogin() {
@@ -36,9 +37,12 @@ function SupervisorLogin() {
     setIsLoading(true);
 
     try {
-      const demoSupervisor = getDemoSupervisorByStaffId(identifier);
+      // دخول المشرفين التجريبي موقوف؛ خليه يكمّل على API الحقيقي.
+      const demoSupervisor = DEMO_MODE_ENABLED
+        ? getDemoSupervisorByStaffId(identifier)
+        : null;
 
-      if (demoSupervisor) {
+      if (DEMO_MODE_ENABLED && demoSupervisor) {
         const authenticatedDemoSupervisor =
           authenticateDemoSupervisor(identifier, password);
 

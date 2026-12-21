@@ -8,6 +8,7 @@ import {
   toDemoSupervisorProfile,
 } from "../utils/demoSupervisors.js";
 import { getAllMockStudents } from "../data/mockData.js";
+import { DEMO_MODE_ENABLED } from "../config/demoMode.js";
 
 export const TOKEN_KEY = "gradtrack-token";
 export const STUDENT_SESSION_KEY = "gradtrack-current-student";
@@ -93,12 +94,14 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState(null);
   const [demoUser, setDemoUser] = useState(() =>
-    sessionStorage.getItem(TOKEN_KEY)
+    !DEMO_MODE_ENABLED || sessionStorage.getItem(TOKEN_KEY)
       ? null
       : getDemoSupervisorSession()
   );
   const [demoStudent, setDemoStudent] = useState(() =>
-    sessionStorage.getItem(TOKEN_KEY) ? null : getDemoStudentSession()
+    !DEMO_MODE_ENABLED || sessionStorage.getItem(TOKEN_KEY)
+      ? null
+      : getDemoStudentSession()
   );
   const [isLoading, setIsLoading] = useState(Boolean(sessionStorage.getItem(TOKEN_KEY)));
   const [authCheckError, setAuthCheckError] = useState(null);
@@ -132,7 +135,9 @@ export function AuthProvider({ children }) {
     return true;
   }, [endSession]);
 
+  // هاي الجلسة التجريبية موقفين إنشاءها مؤقتًا.
   const startDemoSession = useCallback((demoSupervisor) => {
+    if (!DEMO_MODE_ENABLED) return false;
     const verifiedSupervisor = getDemoSupervisorById(
       demoSupervisor?.id
     );
@@ -154,7 +159,9 @@ export function AuthProvider({ children }) {
     return true;
   }, []);
 
+  // تسجيل دخول الطلاب التجريبي موقف مؤقتًا.
   const startDemoStudentSession = useCallback((student) => {
+    if (!DEMO_MODE_ENABLED) return false;
     const verifiedStudent = getAllMockStudents().find(
       (item) => String(item.universityId) === String(student?.universityId)
     );
@@ -178,6 +185,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const updateDemoStudentSession = useCallback((student) => {
+    if (!DEMO_MODE_ENABLED) return false;
     if (!demoStudent || !student?.universityId) return false;
     const verifiedStudent = getAllMockStudents().find(
       (item) => String(item.universityId) === String(student.universityId)
@@ -244,7 +252,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (token) refreshUser();
-    else if (!demoUser && !demoStudent) endSession();
+    // ما بنمسح جلسات المتصفح القديمة؛ بس ما بنرجّع جلسات الديمو وهي مطفية.
+    else if (DEMO_MODE_ENABLED && !demoUser && !demoStudent) endSession();
   // Bootstrap once; login updates state through setSession.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -269,7 +278,10 @@ export function AuthProvider({ children }) {
   const value = useMemo(() => ({
     user: currentUser,
     token,
-    isAuthenticated: Boolean((user && token) || demoUser || demoStudent),
+    isAuthenticated: Boolean(
+      (user && token) ||
+      (DEMO_MODE_ENABLED && (demoUser || demoStudent))
+    ),
     isLoading,
     authCheckError,
     logout,

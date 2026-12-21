@@ -17,6 +17,7 @@ import {
   getDemoSupervisorSession,
   toDemoSupervisorProfile,
 } from "../../utils/demoSupervisors.js";
+import { DEMO_MODE_ENABLED } from "../../config/demoMode.js";
 import {
   getSupervisorSession,
   SUPERVISOR_SESSION_KEY,
@@ -91,8 +92,9 @@ function SupervisorProfile() {
       setIsLoadingProfile(true);
       setProfileError("");
 
-      const demoSession = getDemoSupervisorSession();
-      const demoAccount = !token && demoSession?.id === authUser?.id
+      // ملف المشرف التجريبي موقوف؛ الحسابات الحقيقية بتضل عبر API.
+      const demoSession = DEMO_MODE_ENABLED ? getDemoSupervisorSession() : null;
+      const demoAccount = DEMO_MODE_ENABLED && !token && demoSession?.id === authUser?.id
         ? getDemoSupervisorById(demoSession.id)
         : null;
 
@@ -171,7 +173,7 @@ function SupervisorProfile() {
     const nextAvailability = !acceptingSupervision;
     setAvailabilityMessage("");
 
-    if (supervisor.isDemo) {
+    if (DEMO_MODE_ENABLED && supervisor.isDemo) {
       setSupervisorAvailability(supervisor.id, nextAvailability);
       setAcceptingSupervision(nextAvailability);
       setSupervisor((current) => ({
@@ -213,7 +215,7 @@ function SupervisorProfile() {
   }
 
   function handleEdit() {
-    if (supervisor?.isDemo) return;
+    if (DEMO_MODE_ENABLED && supervisor?.isDemo) return;
     setEditedName(supervisor?.name || "");
     setEditedEmail(supervisor?.email || "");
     setErrorMessage("");
@@ -232,7 +234,7 @@ function SupervisorProfile() {
   async function handleSave(event) {
     event.preventDefault();
 
-    if (supervisor?.isDemo) return;
+    if (DEMO_MODE_ENABLED && supervisor?.isDemo) return;
 
     setErrorMessage("");
     setSuccessMessage("");
@@ -301,7 +303,7 @@ function SupervisorProfile() {
   async function handleChangePassword(event) {
     event.preventDefault();
 
-    if (supervisor?.isDemo) return;
+    if (DEMO_MODE_ENABLED && supervisor?.isDemo) return;
 
     setPasswordMessage("");
 
@@ -449,7 +451,7 @@ function SupervisorProfile() {
           <div className="supervisor-profile-banner-copy">
             <span>ACADEMIC SUPERVISOR</span>
             <h3>{supervisor.name || "Academic Supervisor"}</h3>
-          <p>{supervisor.email || (supervisor.isDemo ? "Demo supervisor account" : "")}</p>
+          <p>{supervisor.email || (DEMO_MODE_ENABLED && supervisor.isDemo ? "Demo supervisor account" : "")}</p>
           </div>
 
           <span className="supervisor-profile-active-badge">
@@ -504,7 +506,7 @@ function SupervisorProfile() {
               <p>Update the name and email associated with your account.</p>
           </div>
 
-          {!isEditing && !supervisor.isDemo && (
+          {!isEditing && !(DEMO_MODE_ENABLED && supervisor.isDemo) && (
             <button
               type="button"
               className="supervisor-profile-edit-button"
@@ -516,7 +518,7 @@ function SupervisorProfile() {
           )}
         </div>
 
-        {isEditing && !supervisor.isDemo ? (
+        {isEditing && !(DEMO_MODE_ENABLED && supervisor.isDemo) ? (
           <form
             className="supervisor-profile-form"
             onSubmit={handleSave}
@@ -656,7 +658,7 @@ function SupervisorProfile() {
           </div>
         )}
 
-        {!supervisor.isDemo && (
+        {!(DEMO_MODE_ENABLED && supervisor.isDemo) && (
           <>
             <div className="supervisor-profile-section-heading">
           <div>

@@ -1,5 +1,8 @@
+import { DEMO_MODE_ENABLED } from "../config/demoMode.js";
+
 // Temporary UI-only team records shared by the directory and details page.
-export const MOCK_SUPERVISOR_TEAMS = [
+// هاي فرق الديمو؛ مخليينها بالكود بس مش ظاهرة وإحنا موقفين الديمو.
+export const MOCK_SUPERVISOR_TEAMS = DEMO_MODE_ENABLED ? [
   {
     id: "mock-team-1",
     name: "Team Atlas",
@@ -128,4 +131,4 @@ export const MOCK_SUPERVISOR_TEAMS = [
       },
     ],
   },
-];
+] : [];

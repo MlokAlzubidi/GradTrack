@@ -1,5 +1,6 @@
 import { addNotification } from "./notifications.js";
 import { DEMO_SUPERVISORS } from "./demoSupervisors.js";
+import { DEMO_MODE_ENABLED } from "../config/demoMode.js";
 
 const REGISTERED_SUPERVISORS_KEY = "gradtrack-registered-supervisors";
 export const SUPERVISOR_AVAILABILITY_KEY = "gradtrack-supervisor-availability";
@@ -60,7 +61,8 @@ function getRegisteredSupervisors() {
 }
 
 export function getAllSupervisors() {
-  const demoProfiles = DEMO_SUPERVISORS.map(
+  // قائمة المشرفين التجريبية بتضل جاهزة بالكود، بس مخفية مؤقتًا.
+  const demoProfiles = DEMO_MODE_ENABLED ? DEMO_SUPERVISORS.map(
     ({ id, staffId, name, department, role, isDemo, acceptingSupervision }) => ({
       id,
       staffId,
@@ -70,9 +72,12 @@ export function getAllSupervisors() {
       isDemo,
       ...(typeof acceptingSupervision === "boolean" ? { acceptingSupervision } : {}),
     })
-  );
+  ) : [];
   const availabilityOverrides = getAvailabilityOverrides();
-  return [...demoProfiles, ...getRegisteredSupervisors()].map((supervisor) => {
+  const supervisors = DEMO_MODE_ENABLED
+    ? [...demoProfiles, ...getRegisteredSupervisors()]
+    : [];
+  return supervisors.map((supervisor) => {
     const override = availabilityOverrides[String(supervisor.id)];
     return typeof override === "boolean"
       ? { ...supervisor, acceptingSupervision: override }
@@ -81,6 +86,7 @@ export function getAllSupervisors() {
 }
 
 export function authenticateSupervisor(identifier, password) {
+  if (!DEMO_MODE_ENABLED) return null;
   const normalizedIdentifier = String(identifier || "").trim().toLowerCase();
   return getRegisteredSupervisors().find((supervisor) =>
     (String(supervisor.email || "").toLowerCase() === normalizedIdentifier ||
@@ -90,6 +96,9 @@ export function authenticateSupervisor(identifier, password) {
 }
 
 export function registerSupervisor({ name, email, staffId = "", password }) {
+  if (!DEMO_MODE_ENABLED) {
+    return { success: false, message: "Demo mode is disabled." };
+  }
   const normalizedName = String(name || "").trim();
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const normalizedStaffId = String(staffId || "").trim();
@@ -182,14 +191,76 @@ function dispatchAssignmentUpdate() {
   }
 }
 
-export function createAssignmentRequest({ team, project, supervisorId, leader }) {
-  const teams = readStorageArray(TEAMS_STORAGE_KEY);
+function clearStaleSupervisorReferences(record, staleSupervisorId) {
+  const referencesStaleSupervisor =
+    sameId(record.supervisorId, staleSupervisorId) ||
+    sameId(record.requestedSupervisorId, staleSupervisorId);
+
+  if (!referencesStaleSupervisor) return record;
+
+  return {
+    ...record,
+    ...(sameId(record.supervisorId, staleSupervisorId) ? { supervisorId: null } : {}),
+    ...(sameId(record.requestedSupervisorId, staleSupervisorId)
+      ? { requestedSupervisorId: null }
+      : {}),
+    ...(record.supervisorAssignmentStatus === "pending"
+      ? { supervisorAssignmentStatus: "unassigned" }
+      : {}),
+  };
+}
+
+export function createAssignmentRequest({ team, project, supervisorId, leader, validSupervisorIds }) {
+  let teams = readStorageArray(TEAMS_STORAGE_KEY);
   const existingTeam = teams.find((item) => sameId(item.id, team.id));
   if (!existingTeam || !supervisorId) return { error: "Team or supervisor information is missing." };
   if (teamIsAssigned(existingTeam, supervisorId)) return { error: "This supervisor is already assigned to your team." };
-  const requests = readStorageArray(ASSIGNMENT_REQUESTS_KEY);
-  const pendingRequest = requests.find((request) => sameId(request.teamId, team.id) && request.status === "pending");
-  if (pendingRequest) return sameId(pendingRequest.supervisorId, supervisorId) ? { request: pendingRequest } : { error: "Your team already has a pending supervisor request." };
+  let requests = readStorageArray(ASSIGNMENT_REQUESTS_KEY);
+  const pendingRequests = requests.filter((request) => sameId(request.teamId, team.id) && request.status === "pending");
+  const validSupervisorIdSet = Array.isArray(validSupervisorIds)
+    ? new Set(validSupervisorIds.map(String))
+    : null;
+  const existingPendingRequest = pendingRequests.find((request) =>
+    !validSupervisorIdSet || validSupervisorIdSet.has(String(request.supervisorId))
+  );
+
+  if (existingPendingRequest) {
+    return sameId(existingPendingRequest.supervisorId, supervisorId)
+      ? { request: existingPendingRequest }
+      : { error: "Your team already has a pending supervisor request." };
+  }
+
+  const stalePendingRequest = validSupervisorIdSet ? pendingRequests[0] : null;
+  if (stalePendingRequest) {
+    // الطلب القديم بنسكّره إذا المشرف انحذف، عشان الفريق يقدر يطلب مشرف ثاني.
+    requests = requests.map((request) =>
+      sameId(request.teamId, team.id) &&
+      sameId(request.id, stalePendingRequest.id) &&
+      request.status === "pending"
+        ? { ...request, status: "rejected", decidedAt: new Date().toISOString() }
+        : request
+    );
+    localStorage.setItem(ASSIGNMENT_REQUESTS_KEY, JSON.stringify(requests));
+
+    const staleSupervisorId = stalePendingRequest.supervisorId;
+    teams = teams.map((item) =>
+      sameId(item.id, team.id)
+        ? clearStaleSupervisorReferences(item, staleSupervisorId)
+        : item
+    );
+    localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(teams));
+
+    const projects = readStorageArray(PROJECTS_STORAGE_KEY);
+    localStorage.setItem(
+      PROJECTS_STORAGE_KEY,
+      JSON.stringify(projects.map((item) =>
+        sameId(item.teamId, team.id)
+          ? clearStaleSupervisorReferences(item, staleSupervisorId)
+          : item
+      ))
+    );
+  }
+
   if (existingTeam.supervisorAssignmentStatus === "accepted") return { error: "Your team already has an assigned supervisor." };
   const request = { id: `assignment-${team.id}-${Date.now()}`, teamId: team.id, teamName: team.name, leaderId: leader.universityId, leaderName: leader.name, projectId: project.id, projectTitle: project.title, supervisorId: String(supervisorId), status: "pending", createdAt: new Date().toISOString() };
   const updatedTeams = teams.map((item) => sameId(item.id, team.id) ? { ...item, requestedSupervisorId: String(supervisorId), supervisorAssignmentStatus: "pending" } : item);

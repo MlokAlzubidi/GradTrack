@@ -6,8 +6,12 @@ import {
   UsersRound,
 } from "lucide-react";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
-import { teamIsAssigned } from "../../utils/supervisorAssignments";
-import { MOCK_SUPERVISOR_TEAMS } from "../../data/mockSupervisorTeams";
+import {
+  PROJECTS_STORAGE_KEY,
+  TEAMS_STORAGE_KEY,
+  readStorageArray,
+  teamIsAssigned,
+} from "../../utils/supervisorAssignments";
 import "./SupervisorTeams.css";
 
 const TEAM_STATUSES = ["Active", "Pending", "Dissolved"];
@@ -16,17 +20,41 @@ function SupervisorTeams() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const supervisor = getSupervisorSession();
+  const projects = readStorageArray(PROJECTS_STORAGE_KEY);
 
-  const assignedTeams = MOCK_SUPERVISOR_TEAMS.filter((team) =>
-    teamIsAssigned(team, supervisor?.id)
-  );
+  // هون لازم نعرض الفرق المحفوظة فعليًا، مش بيانات الديمو.
+  const assignedTeams = readStorageArray(TEAMS_STORAGE_KEY)
+    .filter((team) => teamIsAssigned(team, supervisor?.id))
+    .map((team) => {
+      const members = Array.isArray(team.members) ? team.members : [];
+      const memberIds = new Set([
+        team.leaderId,
+        ...(Array.isArray(team.memberIds) ? team.memberIds : []),
+        ...members.map((member) => member.universityId || member.id),
+      ].filter(Boolean).map(String));
+      const project = projects.find(
+        (item) => String(item.teamId) === String(team.id)
+      );
+      const leader = members.find((member) =>
+        String(member.universityId || member.id) === String(team.leaderId)
+      );
+
+      return {
+        ...team,
+        projectTitle: project?.title || team.projectTitle || "Project not registered",
+        leaderName: team.leaderName || leader?.name || "Team leader unavailable",
+        memberCount: memberIds.size,
+        capacity: team.capacity || 4,
+        status: team.status || "Active",
+      };
+    });
   const query = searchTerm.trim().toLowerCase();
   const filteredTeams = assignedTeams.filter((team) => {
     const matchesSearch = [
       team.name,
       team.projectTitle,
       team.leaderName,
-    ].some((value) => value.toLowerCase().includes(query));
+    ].some((value) => String(value || "").toLowerCase().includes(query));
 
     return (
       matchesSearch &&

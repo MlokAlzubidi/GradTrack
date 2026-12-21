@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MOCK_SUPERVISOR_TEAMS } from "../../data/mockSupervisorTeams";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
 import {
-  getAllSupervisors,
+  PROJECTS_STORAGE_KEY,
+  TEAMS_STORAGE_KEY,
+  readStorageArray,
+  sameId,
   teamIsAssigned,
 } from "../../utils/supervisorAssignments";
 import "./SupervisorTeamDetails.css";
@@ -42,6 +44,71 @@ function formatDate(value) {
     month: "short",
     year: "numeric",
   }).format(date);
+}
+
+function prepareTeamDetails(team, projects) {
+  const savedMembers = Array.isArray(team.members) ? team.members : [];
+  const members = savedMembers.map((member) => {
+    const savedId = member.universityId ?? member.id ?? "";
+    const universityId = savedId === "" ? "" : String(savedId);
+    const isLeader = sameId(universityId, team.leaderId) ||
+      String(member.role || "").toLowerCase() === "leader" ||
+      String(member.role || "").toLowerCase() === "team leader";
+
+    return {
+      ...member,
+      id: member.id || universityId,
+      universityId,
+      name: member.name || (isLeader ? team.leaderName : "Team member"),
+      role: isLeader ? "Team Leader" : "Member",
+    };
+  });
+
+  if (
+    team.leaderId &&
+    !members.some((member) => sameId(member.universityId, team.leaderId))
+  ) {
+    members.unshift({
+      id: team.leaderId,
+      universityId: team.leaderId,
+      name: team.leaderName || "Team leader unavailable",
+      role: "Team Leader",
+    });
+  }
+
+  (Array.isArray(team.memberIds) ? team.memberIds : []).forEach((memberId) => {
+    if (members.some((member) => sameId(member.universityId, memberId))) return;
+    const isLeader = sameId(memberId, team.leaderId);
+    members.push({
+      id: memberId,
+      universityId: String(memberId),
+      name: isLeader ? team.leaderName || "Team leader unavailable" : String(memberId),
+      role: isLeader ? "Team Leader" : "Member",
+    });
+  });
+
+  const project = projects.find((item) => sameId(item.teamId, team.id));
+  const memberIds = new Set([
+    team.leaderId,
+    ...(Array.isArray(team.memberIds) ? team.memberIds : []),
+    ...members.map((member) => member.universityId),
+  ].filter(Boolean).map(String));
+
+  return {
+    ...team,
+    projectTitle: project?.title || team.projectTitle || "Project not registered",
+    projectDescription:
+      project?.description || team.projectDescription || "Project description is not available.",
+    projectStatus: project?.status || team.projectStatus || "Not available",
+    leaderName:
+      team.leaderName ||
+      members.find((member) => member.role === "Team Leader")?.name ||
+      "Team leader unavailable",
+    members,
+    memberCount: memberIds.size,
+    capacity: team.capacity || 4,
+    status: team.status || "Active",
+  };
 }
 
 function TeamDetailsUnavailable({ title, message }) {
@@ -410,9 +477,11 @@ function SupervisorTeamDetails() {
   const [isConfirmingDissolve, setIsConfirmingDissolve] = useState(false);
   const { teamId } = useParams();
   const supervisor = getSupervisorSession();
-  const team = MOCK_SUPERVISOR_TEAMS.find(
-    (item) => item.id === teamId
-  );
+  // بنقرأ الفريق ومشروعه المحفوظين حسب الـ ID عشان التفاصيل تطابق بيانات الطالب.
+  const savedTeams = readStorageArray(TEAMS_STORAGE_KEY);
+  const savedProjects = readStorageArray(PROJECTS_STORAGE_KEY);
+  const savedTeam = savedTeams.find((item) => sameId(item.id, teamId));
+  const team = savedTeam ? prepareTeamDetails(savedTeam, savedProjects) : null;
 
   if (!team) {
     return (
@@ -432,12 +501,12 @@ function SupervisorTeamDetails() {
     );
   }
 
-  const assignedSupervisor = getAllSupervisors().find(
-    (item) => String(item.id) === String(team.supervisorId)
-  );
-  const availableTeams = MOCK_SUPERVISOR_TEAMS.filter((item) =>
-    teamIsAssigned(item, supervisor?.id)
-  );
+  const assignedSupervisor = sameId(supervisor?.id, team.supervisorId)
+    ? { ...supervisor, name: supervisor.name || supervisor.fullName }
+    : null;
+  const availableTeams = savedTeams
+    .filter((item) => teamIsAssigned(item, supervisor?.id))
+    .map((item) => prepareTeamDetails(item, savedProjects));
 
   return (
     <div className="supervisor-team-details-page">

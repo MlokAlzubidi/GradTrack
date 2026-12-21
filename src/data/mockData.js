@@ -1,3 +1,5 @@
+import { DEMO_MODE_ENABLED } from "../config/demoMode.js";
+
 export const mockStudents = [
   {
     universityId: "20230000001",
@@ -44,7 +46,8 @@ export function getRegisteredStudents() {
 export function getAllMockStudents() {
   // الحسابات التجريبية الأصلية والحسابات المسجّلة حديثًا.
   const students = [
-    ...mockStudents,
+    // هاي حسابات الديمو؛ ما بنحمّلها إلا لما يكون وضع الديمو شغّال.
+    ...(DEMO_MODE_ENABLED ? mockStudents : []),
     ...getRegisteredStudents(),
   ];
 
@@ -81,6 +84,9 @@ export function getAllMockStudents() {
 }
 
 export function updateMockStudentProfile(universityId, profileUpdates) {
+  // تحديث حسابات الديمو موقف مؤقتًا مع باقي ميزات الديمو.
+  if (!DEMO_MODE_ENABLED) return null;
+
   const studentId = String(universityId || "");
   const student = getAllMockStudents().find(
     (item) => String(item.universityId) === studentId
@@ -107,6 +113,11 @@ export function updateMockStudentProfile(universityId, profileUpdates) {
 }
 
 export function registerMockStudent(newStudent) {
+  // تسجيل الطلاب محليًا جزء من الديمو، وموقفينه مؤقتًا.
+  if (!DEMO_MODE_ENABLED) {
+    return { success: false, message: "Demo mode is disabled." };
+  }
+
   const students = getAllMockStudents();
 
   const alreadyExists = students.some(
@@ -139,6 +150,9 @@ export function registerMockStudent(newStudent) {
 // Initialize consistent demo records for the built-in sample accounts.
 // This runs only when the records are missing; it does not overwrite user-created teams or tasks.
 export function ensureDemoDataInitialized() {
+  // هاي تهيئة بيانات الديمو؛ ما بنضيف فرق أو مهام وإحنا موقفين الديمو.
+  if (!DEMO_MODE_ENABLED) return false;
+
   const TEAMS_KEY = "gradtrack-teams";
   const TASKS_KEY = "gradtrack-team-tasks";
 

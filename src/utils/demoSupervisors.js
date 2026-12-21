@@ -1,6 +1,9 @@
+import { DEMO_MODE_ENABLED } from "../config/demoMode.js";
+
 export const DEMO_SUPERVISOR_SESSION_KEY =
   "gradtrack-demo-supervisor-session";
 
+// هاي حسابات المشرفين التجريبية؛ بتضل بالكود بس ما بتشتغل إلا مع وضع الديمو.
 export const DEMO_SUPERVISORS = [
   {
     id: "demo-supervisor",
@@ -46,6 +49,7 @@ export const DEMO_SUPERVISORS = [
 ];
 
 export function getDemoSupervisorByStaffId(staffId) {
+  if (!DEMO_MODE_ENABLED) return null;
   const normalizedStaffId = String(staffId || "").trim();
 
   return DEMO_SUPERVISORS.find(
@@ -54,7 +58,7 @@ export function getDemoSupervisorByStaffId(staffId) {
 }
 
 export function getDemoSupervisorById(id) {
-  if (id == null) return null;
+  if (!DEMO_MODE_ENABLED || id == null) return null;
 
   return DEMO_SUPERVISORS.find(
     (supervisor) => supervisor.id === String(id)
@@ -80,6 +84,9 @@ export function toDemoSupervisorProfile(supervisor) {
 }
 
 export function getDemoSupervisorSession() {
+  // ما بنرجّع جلسات ديمو قديمة من sessionStorage وإحنا موقفينها.
+  if (!DEMO_MODE_ENABLED) return null;
+
   try {
     const saved = sessionStorage.getItem(
       DEMO_SUPERVISOR_SESSION_KEY

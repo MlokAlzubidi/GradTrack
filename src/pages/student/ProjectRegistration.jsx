@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import StudentNavbar from "../../components/layout/StudentNavbar";
 import api from "../../services/api";
+import { DEMO_MODE_ENABLED } from "../../config/demoMode.js";
 import { useAuth } from "../../context/AuthContextState.js";
 import {
   getAllSupervisors,
@@ -138,7 +139,8 @@ function ProjectRegistration() {
   const [areSupervisorsLoading, setAreSupervisorsLoading] = useState(true);
   const [supervisorLoadError, setSupervisorLoadError] = useState("");
   const [supervisorRetry, setSupervisorRetry] = useState(0);
-  const isDemoStudentSession = !token && user?.role === "student" && user?.isDemo === true;
+  // مسار المشرفين التجريبي موقف؛ جلسات الطلاب الحقيقية تضل تستخدم API.
+  const isDemoStudentSession = DEMO_MODE_ENABLED && !token && user?.role === "student" && user?.isDemo === true;
   const isRealStudentSession = Boolean(token && user?.role === "student" && user?.isDemo !== true);
 
   useEffect(() => {
@@ -281,6 +283,7 @@ function ProjectRegistration() {
 
     // نحافظ على معرّف المشروع وتاريخ إنشائه عند تعديله.
     const updatedProject = {
+      ...existingProject,
       id: existingProject?.id || `project-${team.id}`,
       teamId: team.id,
       teamName: team.name,
@@ -309,7 +312,15 @@ function ProjectRegistration() {
       );
 
       if (team.supervisorAssignmentStatus !== "accepted") {
-        const result = createAssignmentRequest({ team, project: updatedProject, supervisorId, leader: student });
+        const result = createAssignmentRequest({
+          team,
+          project: updatedProject,
+          supervisorId,
+          leader: student,
+          validSupervisorIds: isRealStudentSession
+            ? supervisors.map((supervisor) => supervisor.id)
+            : undefined,
+        });
         if (result.error) {
           showMessage(result.error, "error");
           return;

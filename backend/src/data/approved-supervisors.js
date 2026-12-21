@@ -1,6 +1,8 @@
 const approvedStaffIds = [
-    "90001",
-    "90002"
+    "12345",
+    "56789",
+    "54321",
+    "98765"
 ];
 
 export default approvedStaffIds;

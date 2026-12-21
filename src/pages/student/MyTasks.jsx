@@ -378,7 +378,8 @@ function MyTasks() {
         try {
           addNotification({
             id: `supervisor-task-${newSubmission.id}`,
-            recipientId: "demo-supervisor",
+            // الإشعار بروح للمشرف المعيّن للفريق، مش لحساب ديمو ثابت.
+            recipientId: currentTeam.supervisorId,
             type: "task",
             title: isResubmission
               ? "Task Submission Updated"

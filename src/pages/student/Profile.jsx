@@ -19,6 +19,7 @@ import StudentNavbar from "../../components/layout/StudentNavbar";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContextState.js";
 import { getAllMockStudents, updateMockStudentProfile } from "../../data/mockData.js";
+import { DEMO_MODE_ENABLED } from "../../config/demoMode.js";
 import "./Profile.css";
 
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
@@ -132,7 +133,8 @@ function Profile() {
       setProfileError("");
       setStudent(null);
 
-      if (!token && authUser?.isDemo === true && authUser.role === "student") {
+      // مسار الملف التجريبي موقف؛ الحسابات الحقيقية بتضل عبر API.
+      if (DEMO_MODE_ENABLED && !token && authUser?.isDemo === true && authUser.role === "student") {
         const demoStudent = getAllMockStudents().find(
           (item) => String(item.universityId) === String(authUser.universityId)
         );
@@ -160,7 +162,7 @@ function Profile() {
         return;
       }
 
-      if (!token || authUser?.role !== "student" || authUser?.isDemo) {
+      if (!token || authUser?.role !== "student" || (DEMO_MODE_ENABLED && authUser?.isDemo)) {
         setProfileError("A valid authenticated student session is required. Please sign in again.");
         setIsLoadingProfile(false);
         return;
@@ -262,7 +264,7 @@ function Profile() {
     try {
       setIsSavingProfile(true);
 
-      if (student?.isDemo) {
+      if (DEMO_MODE_ENABLED && student?.isDemo) {
         const updatedDemoStudent = updateMockStudentProfile(studentId, {
           name: trimmedName,
           email: editedEmail.trim(),
@@ -355,7 +357,7 @@ function Profile() {
       return;
     }
 
-    if (student?.isDemo) {
+    if (DEMO_MODE_ENABLED && student?.isDemo) {
       setPasswordMessage("Password changes are available for backend-authenticated accounts only.");
       setPasswordMessageType("error");
       return;

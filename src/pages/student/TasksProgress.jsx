@@ -190,6 +190,31 @@ function TasksProgress() {
       : "To Do";
   }
 
+  function getTaskWeight(task) {
+    if (!task?.createdAt || !task?.dueDate) return 1;
+
+    const createdAt = new Date(task.createdAt);
+    const dueDate = new Date(task.dueDate);
+
+    if (Number.isNaN(createdAt.getTime()) || Number.isNaN(dueDate.getTime())) {
+      return 1;
+    }
+
+    const createdDay = Date.UTC(
+      createdAt.getUTCFullYear(),
+      createdAt.getUTCMonth(),
+      createdAt.getUTCDate()
+    );
+    const dueDay = Date.UTC(
+      dueDate.getUTCFullYear(),
+      dueDate.getUTCMonth(),
+      dueDate.getUTCDate()
+    );
+    const durationInDays = (dueDay - createdDay) / 86400000;
+
+    return durationInDays > 0 ? durationInDays : 1;
+  }
+
   // اسم الشخص المكلّف بالمهمة من بيانات الفريق الفعلية.
   function getAssigneeName(task) {
     if (
@@ -232,10 +257,21 @@ function TasksProgress() {
       task.dueDate.slice(0, 10) < today
   ).length;
 
-  const completionRate =
-    totalTasks > 0
-      ? Math.round((completedTasks / totalTasks) * 100)
-      : 0;
+  // بنحسب وزن كل مهمة بأيامها، والتقدم من وزن المهام المكتملة بس.
+  const totalTaskWeight = tasks.reduce(
+    (total, task) => total + getTaskWeight(task),
+    0
+  );
+  const completedTaskWeight = tasks.reduce(
+    (total, task) =>
+      getTaskStatus(task) === "Completed"
+        ? total + getTaskWeight(task)
+        : total,
+    0
+  );
+  const completionRate = totalTaskWeight > 0
+    ? Math.round((completedTaskWeight / totalTaskWeight) * 100)
+    : 0;
 
   // تحديد ما إذا كان موعد المهمة قد فات.
   function isOverdue(task) {
