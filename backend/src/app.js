@@ -6,6 +6,7 @@ import cors from "cors";
 import notificationRoutes from "./routes/notification.routes.js";
 import deviceTokenRoutes from "./routes/deviceToken.routes.js";
 import taskRoutes from "./routes/task.routes.js";
+import submissionRoutes from "./routes/submission.routes.js";
 
 const createApp = () => {
     const app = express();
@@ -29,6 +30,7 @@ const createApp = () => {
     app.use("/api/notifications", notificationRoutes);
     app.use("/api/device-tokens", deviceTokenRoutes);
     app.use("/api/tasks", taskRoutes);
+    app.use("/api/submissions", submissionRoutes);
     // Health Check
     app.get("/", (req, res) => {
         res.status(200).json({

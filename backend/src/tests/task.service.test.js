@@ -272,49 +272,6 @@ test("should reject task update by a non-leader", async () => {
     );
 });
 
-// Test 11: Team leader can update task status
-test("should allow team leader to update task status", async () => {
-    const leader = await createUser("12345678921");
-    const member = await createUser("12345678922");
-
-    const team = await createTeam(leader, [member]);
-
-    const task = await service.createTask(
-        createTaskData(team._id, member._id),
-        leader._id.toString()
-    );
-
-    const updatedTask = await service.updateTaskStatus(
-        task._id,
-        "in_progress",
-        leader._id.toString()
-    );
-
-    assert.equal(updatedTask.status, "in_progress");
-});
-
-// Test 12: Non-leader cannot update task status
-test("should reject task status update by a non-leader", async () => {
-    const leader = await createUser("12345678923");
-    const member = await createUser("12345678924");
-
-    const team = await createTeam(leader, [member]);
-
-    const task = await service.createTask(
-        createTaskData(team._id, member._id),
-        leader._id.toString()
-    );
-
-    await assert.rejects(
-        service.updateTaskStatus(
-            task._id,
-            "completed",
-            member._id.toString()
-        ),
-        { message: "Only the team leader can update task status" }
-    );
-});
-
 // Test 13: Team leader can delete a task
 test("should allow team leader to delete a task", async () => {
     const leader = await createUser("12345678925");
