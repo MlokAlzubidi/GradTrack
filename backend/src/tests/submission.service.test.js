@@ -181,7 +181,7 @@ test("requests a revision and prevents unrelated supervisors from reviewing", as
         feedback: "Please correct the references"
     });
     assert.equal(reviewed.status, "revision_requested");
-    assert.equal(notifications.at(-1).type, "submission_rejected");
+    assert.equal(notifications.at(-1).type, "submission_revision_requested");
 });
 
 test("preserves version 1 and creates version 2 after a revision request", async () => {

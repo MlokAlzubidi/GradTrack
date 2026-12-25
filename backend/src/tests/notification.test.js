@@ -310,7 +310,7 @@ test("Notification should accept all allowed types", async () => {
         "task_completed",
         "submission_uploaded",
         "submission_reviewed",
-        "submission_rejected",
+        "submission_revision_requested",
         "team_created",
         "team_member_joined",
         "team_member_removed",
