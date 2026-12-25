@@ -19,6 +19,13 @@ const teamSchema = new mongoose.Schema(
             required: true
         },
 
+        // The supervisor responsible for reviewing this team's submissions.
+        supervisor: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
+        },
+
         members: {
             type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
             validate: {
@@ -47,6 +54,8 @@ teamSchema.index(
         partialFilterExpression: { status: "active" }
     }
 );
+
+teamSchema.index({ supervisor: 1, status: 1 });
 
 teamSchema.methods.isLeader = function (userId) {
     return this.leader.toString() === String(userId);
