@@ -66,9 +66,9 @@ const fileFilter = (req, file, callback) => {
     const allowedMimeTypes = allowedTypes[extension];
 
     if (!allowedMimeTypes || !allowedMimeTypes.includes(file.mimetype)) {
-        return callback(
-            new Error("File type is not allowed")
-        );
+        const error = new Error("File type is not allowed");
+        error.statusCode = 400;
+        return callback(error);
     }
 
     callback(null, true);
@@ -140,6 +140,25 @@ export const validateUploadedFile = async (req, res, next) => {
 
         next(error);
     }
+};
+
+export const cleanupUploadedFiles = async (req) => {
+    const files = [];
+    if (req.file?.path) files.push(req.file.path);
+    if (Array.isArray(req.files)) files.push(...req.files.map((file) => file.path));
+    if (req.files && !Array.isArray(req.files)) {
+        Object.values(req.files).flat().forEach((file) => {
+            if (file?.path) files.push(file.path);
+        });
+    }
+
+    await Promise.all(files.filter(Boolean).map(async (filePath) => {
+        try {
+            await unlink(filePath);
+        } catch (error) {
+            if (error.code !== "ENOENT") throw error;
+        }
+    }));
 };
 
 export default upload;

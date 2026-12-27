@@ -10,6 +10,9 @@ import {
 import Task from "../models/task.model.js";
 import Team from "../models/team.model.js";
 import User from "../models/user.model.js";
+import Submission from "../models/submission.model.js";
+import { writeFile, unlink } from "node:fs/promises";
+import path from "node:path";
 
 import {
     connectTestDB,
@@ -317,4 +320,30 @@ test("should reject task deletion by a non-leader", async () => {
     );
 
     assert.ok(await Task.findById(task._id));
+});
+
+test("should delete all task submissions and their uploaded files", async () => {
+    const leader = await createUser("12345678929");
+    const member = await createUser("12345678930");
+    const team = await createTeam(leader, [member]);
+    const task = await service.createTask(createTaskData(team._id, member._id), leader._id.toString());
+    const files = [];
+
+    for (const name of ["one.pdf", "two.pdf"]) {
+        const filePath = path.resolve("uploads/submissions", `delete-${Date.now()}-${name}`);
+        await writeFile(filePath, "test");
+        files.push(filePath);
+        await Submission.create({
+            task: task._id,
+            submittedBy: member._id,
+            version: files.length,
+            file: { originalName: name, storedName: path.basename(filePath), path: filePath, mimeType: "application/pdf", size: 4 }
+        });
+    }
+
+    await service.deleteTask(task._id, leader._id.toString());
+    assert.equal(await Submission.countDocuments({ task: task._id }), 0);
+    for (const filePath of files) {
+        await assert.rejects(() => unlink(filePath), { code: "ENOENT" });
+    }
 });

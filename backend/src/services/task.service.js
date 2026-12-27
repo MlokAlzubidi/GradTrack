@@ -1,7 +1,11 @@
 
+import mongoose from "mongoose";
+import { unlink } from "node:fs/promises";
 import Task from "../models/task.model.js";
 import Team from "../models/team.model.js";
 import User from "../models/user.model.js";
+import Submission from "../models/submission.model.js";
+import { resolveSubmissionFilePath } from "../utils/submission-file-path.js";
 
 const createServiceError = (message, statusCode) => {
     const error = new Error(message);
@@ -13,7 +17,8 @@ const createServiceError = (message, statusCode) => {
 export const createTaskService = ({
     TaskModel,
     TeamModel,
-    UserModel
+    UserModel,
+    SubmissionModel = Submission
 }) => {
 
     // Create a new task - Team Leader only
@@ -157,7 +162,47 @@ export const createTaskService = ({
             );
         }
 
-        return await TaskModel.findByIdAndDelete(taskId);
+        const session = await mongoose.startSession();
+        let submissionFiles = [];
+        let deletedTask;
+
+        try {
+            await session.withTransaction(async () => {
+                const taskInTransaction = await TaskModel.findById(taskId).session(session);
+                if (!taskInTransaction) {
+                    throw createServiceError("Task not found", 404);
+                }
+
+                const submissions = await SubmissionModel.find({ task: taskId })
+                    .select("file")
+                    .session(session)
+                    .lean();
+                submissionFiles = submissions
+                    .map((submission) => submission.file)
+                    .filter((file) => file?.storedName);
+
+                await SubmissionModel.deleteMany({ task: taskId }).session(session);
+                const result = await TaskModel.deleteOne({ _id: taskId }).session(session);
+                if (result.deletedCount !== 1) {
+                    throw createServiceError("Task not found", 404);
+                }
+                deletedTask = taskInTransaction;
+            });
+        } finally {
+            await session.endSession();
+        }
+
+        await Promise.all(submissionFiles.map(async (file) => {
+            try {
+                await unlink(resolveSubmissionFilePath(file));
+            } catch (error) {
+                if (error.code !== "ENOENT") {
+                    console.error("Submission file cleanup failed:", error.message);
+                }
+            }
+        }));
+
+        return deletedTask;
     };
 
     return {

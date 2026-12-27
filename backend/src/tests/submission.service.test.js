@@ -181,6 +181,7 @@ test("requests a revision and prevents unrelated supervisors from reviewing", as
         feedback: "Please correct the references"
     });
     assert.equal(reviewed.status, "revision_requested");
+    assert.equal((await Task.findById(task._id)).status, "in_progress");
     assert.equal(notifications.at(-1).type, "submission_revision_requested");
 });
 
@@ -203,6 +204,7 @@ test("preserves version 1 and creates version 2 after a revision request", async
     assert.equal(versions[0].version, 1);
     assert.equal(versions[0].status, "revision_requested");
     assert.equal(versions[0].file.originalName, "first.pdf");
+    assert.equal((await Task.findById(task._id)).status, "completed");
 });
 
 test("rejects invalid review states, statuses, and non-supervisor reviewers", async () => {

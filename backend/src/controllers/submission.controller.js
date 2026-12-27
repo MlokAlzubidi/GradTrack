@@ -2,7 +2,8 @@ import {
     createSubmission,
     getStudentSubmissions,
     getPendingSubmissions,
-    reviewSubmission
+    reviewSubmission,
+    getSubmissionFile
 } from "../services/submission.service.js";
 import { getStudentSubmissionsSchema } from "../validators/submission.validator.js";
 
@@ -59,6 +60,22 @@ export const reviewSubmissionController = async (req, res, next) => {
             success: true,
             message: "Submission reviewed successfully",
             submission
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const downloadSubmissionFileController = async (req, res, next) => {
+    try {
+        const file = await getSubmissionFile(
+            req.params.submissionId,
+            req.user.userId,
+            req.user.role
+        );
+
+        return res.download(file.filePath, file.originalName, (error) => {
+            if (error && !res.headersSent) next(error);
         });
     } catch (error) {
         next(error);

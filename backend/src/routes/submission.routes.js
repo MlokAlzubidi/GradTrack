@@ -4,7 +4,8 @@ import {
     createSubmissionController,
     getStudentSubmissionsController,
     getPendingSubmissionsController,
-    reviewSubmissionController
+    reviewSubmissionController,
+    downloadSubmissionFileController
 } from "../controllers/submission.controller.js";
 import { protect } from "../middleware/auth.middleware.js";
 import { authorizeRoles } from "../middleware/authorize.middleware.js";
@@ -31,13 +32,19 @@ router.get(
     getPendingSubmissionsController
 );
 
+router.get(
+    "/:submissionId/file",
+    protect,
+    downloadSubmissionFileController
+);
+
 router.post(
     "/",
     protect,
     authorizeRoles("student"),
     upload.single("file"),
     validateUploadedFile,
-    validate(createSubmissionSchema),
+    validate(createSubmissionSchema, { cleanupUploads: true }),
     createSubmissionController
 );
 
