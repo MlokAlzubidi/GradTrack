@@ -66,8 +66,10 @@ const createStudent = async (name = `Student ${nextId}`) => {
     return { user, token: generateToken(user), universityId };
 };
 
+let nextStaffId = 90001;
+
 const createSupervisor = async () => {
-    const user = await User.create({ fullName: "Supervisor", staffId: "90001", password: "SupervisorPass123!", role: "supervisor" });
+    const user = await User.create({ fullName: "Supervisor", staffId: String(nextStaffId++), password: "SupervisorPass123!", role: "supervisor" });
     return { user, token: generateToken(user) };
 };
 
@@ -136,14 +138,26 @@ test("Student can get their own team, or null without one", async () => {
     assert.equal((await api("GET", "/api/teams/me", loner.token)).body.team, null);
 });
 
-test("Team information is visible to members and supervisors only", async () => {
+test("Team information is visible to its members and its own supervisor only", async () => {
     const leader = await createStudent();
     const outsider = await createStudent();
     const supervisor = await createSupervisor();
+    const otherSupervisor = await createSupervisor();
     const teamId = await createTeamFor(leader);
 
+    assert.equal((await api("GET", `/api/teams/${teamId}`, supervisor.token)).status, 403, "no supervisor yet");
+
+    // Projects & Proposals sets the supervisor once they accept the team's request
+    await Team.updateOne({ _id: teamId }, { supervisor: supervisor.user._id });
+
     assert.equal((await api("GET", `/api/teams/${teamId}`, leader.token)).status, 200);
-    assert.equal((await api("GET", `/api/teams/${teamId}`, supervisor.token)).status, 200);
+
+    const asSupervisor = await api("GET", `/api/teams/${teamId}`, supervisor.token);
+    assert.equal(asSupervisor.status, 200);
+    assert.equal(asSupervisor.body.team.supervisor._id, supervisor.user._id.toString());
+    assert.equal((await api("GET", "/api/teams/me", leader.token)).body.team.supervisor.staffId, supervisor.user.staffId);
+
+    assert.equal((await api("GET", `/api/teams/${teamId}`, otherSupervisor.token)).status, 403);
     assert.equal((await api("GET", `/api/teams/${teamId}`, outsider.token)).status, 403);
     assert.equal((await api("GET", "/api/teams/not-an-id", leader.token)).status, 400);
 });
@@ -299,15 +313,19 @@ test("Members leave freely; the leader leaves last and the team closes", async (
     const leader = await createStudent();
     const member = await createStudent();
     const outsider = await createStudent();
+    const supervisor = await createSupervisor();
     const teamId = await createTeamFor(leader);
     await joinTeam(leader, teamId, member);
+    await Team.updateOne({ _id: teamId }, { supervisor: supervisor.user._id });
 
     assert.equal((await api("POST", `/api/teams/${teamId}/leave`, leader.token)).status, 400, "leader with members");
     assert.equal((await api("POST", `/api/teams/${teamId}/leave`, outsider.token)).status, 404);
     assert.equal((await api("POST", `/api/teams/${teamId}/leave`, member.token)).status, 200);
     assert.equal((await api("POST", `/api/teams/${teamId}/leave`, leader.token)).status, 200);
 
-    assert.equal((await Team.findById(teamId)).status, "inactive");
+    const closed = await Team.findById(teamId);
+    assert.equal(closed.status, "inactive");
+    assert.equal(closed.supervisor, null, "a closed team has no supervisor");
     assert.equal((await api("GET", "/api/teams/me", leader.token)).body.team, null);
     assert.equal((await api("POST", "/api/teams", leader.token, { name: "Alpha Two" })).status, 201, "free to start again");
 });

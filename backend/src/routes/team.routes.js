@@ -27,7 +27,7 @@ router.post("/", protect, authorizeRoles("student"), validate(createTeamSchema),
 // Get the current student's team (must stay before "/:id")
 router.get("/me", protect, authorizeRoles("student"), getMyTeam);
 
-// Get a team's information (team members and supervisors)
+// Get a team's information (team members and the team's supervisor)
 router.get("/:id", protect, getTeam);
 
 // Invite a student to the team (leader only)

@@ -4,7 +4,7 @@ import Team, { MAX_TEAM_SIZE } from "../models/team.model.js";
 import Invitation from "../models/invitation.model.js";
 import User from "../models/user.model.js";
 
-const USER_FIELDS = "fullName email universityId role";
+const USER_FIELDS = "fullName email universityId staffId role";
 const DUPLICATE_KEY = 11000;
 
 // An expected failure with the status code to send back
@@ -80,7 +80,7 @@ export const createTeam = async (req, res) => {
 // Get the current student's active team (null when the student has no team)
 export const getMyTeam = async (req, res) => {
     try {
-        const team = await findActiveTeamOf(req.user.userId).populate("leader members", USER_FIELDS);
+        const team = await findActiveTeamOf(req.user.userId).populate("leader members supervisor", USER_FIELDS);
 
         return res.status(200).json({
             success: true,
@@ -93,18 +93,18 @@ export const getMyTeam = async (req, res) => {
     }
 };
 
-// Get a team's information (team members and supervisors only)
+// Get a team's information (team members and the team's supervisor only)
 export const getTeam = async (req, res) => {
     try {
         checkId(req.params.id, "team");
 
-        const team = await Team.findById(req.params.id).populate("leader members", USER_FIELDS);
+        const team = await Team.findById(req.params.id).populate("leader members supervisor", USER_FIELDS);
 
         if (!team) {
             throw new TeamError(404, "Team not found.");
         }
 
-        const canView = team.hasMember(req.user.userId) || req.user.role === "supervisor";
+        const canView = team.hasMember(req.user.userId) || team.isSupervisor(req.user.userId);
 
         if (!canView) {
             throw new TeamError(403, "You do not have permission to view this team.");
@@ -173,7 +173,7 @@ export const removeMember = async (req, res) => {
             { _id: team._id, status: "active", members: req.params.userId },
             { $pull: { members: req.params.userId } },
             { returnDocument: "after" }
-        ).populate("leader members", USER_FIELDS);
+        ).populate("leader members supervisor", USER_FIELDS);
 
         if (!updated) {
             throw new TeamError(404, "This student is not a member of the team.");
@@ -208,6 +208,7 @@ export const leaveTeam = async (req, res) => {
             }
 
             team.status = "inactive";
+            team.supervisor = null;
             await team.save();
         } else {
             await Team.updateOne({ _id: team._id }, { $pull: { members: userId } });
