@@ -7,6 +7,12 @@ import {
 } from "../services/submission.service.js";
 import { getStudentSubmissionsSchema } from "../validators/submission.validator.js";
 
+const serializeSubmission = (submission) => {
+    const result = submission?.toObject ? submission.toObject() : { ...submission };
+    if (result.file) delete result.file.path;
+    return result;
+};
+
 export const createSubmissionController = async (req, res, next) => {
     try {
         const submission = await createSubmission(
@@ -17,7 +23,7 @@ export const createSubmissionController = async (req, res, next) => {
         return res.status(201).json({
             success: true,
             message: "Submission created successfully",
-            submission
+            submission: serializeSubmission(submission)
         });
     } catch (error) {
         next(error);
@@ -33,7 +39,10 @@ export const getStudentSubmissionsController = async (req, res, next) => {
             req.user.userId,
             result.data.taskId
         );
-        return res.status(200).json({ success: true, data: submissions });
+        return res.status(200).json({
+            success: true,
+            data: submissions.map(serializeSubmission)
+        });
     } catch (error) {
         next(error);
     }
@@ -42,7 +51,10 @@ export const getStudentSubmissionsController = async (req, res, next) => {
 export const getPendingSubmissionsController = async (req, res, next) => {
     try {
         const submissions = await getPendingSubmissions(req.user.userId);
-        return res.status(200).json({ success: true, data: submissions });
+        return res.status(200).json({
+            success: true,
+            data: submissions.map(serializeSubmission)
+        });
     } catch (error) {
         next(error);
     }
@@ -59,7 +71,7 @@ export const reviewSubmissionController = async (req, res, next) => {
         return res.status(200).json({
             success: true,
             message: "Submission reviewed successfully",
-            submission
+            submission: serializeSubmission(submission)
         });
     } catch (error) {
         next(error);

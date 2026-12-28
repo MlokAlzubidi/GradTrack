@@ -97,9 +97,9 @@ export const createSubmissionService = ({
 
             return submission;
         } catch (error) {
-            if (file.path) {
+            if (file.filename) {
                 try {
-                    await unlink(file.path);
+                    await unlink(resolveSubmissionFilePath({ storedName: file.filename }));
                 } catch (cleanupError) {
                     if (cleanupError.code !== "ENOENT") error.cleanupError = cleanupError;
                 }

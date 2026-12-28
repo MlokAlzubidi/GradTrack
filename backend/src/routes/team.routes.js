@@ -9,7 +9,7 @@ const router = express.Router();
 router.post("/", protect, authorizeRoles("student"), validate(createTeamSchema), createTeam);
 router.get("/me", protect, authorizeRoles("student"), getMyTeam);
 router.get("/:id", protect, getTeam);
-router.patch("/:id/supervisor", protect, authorizeRoles("student"), validate(assignSupervisorSchema), assignSupervisor);
+router.patch("/:id/supervisor", protect, authorizeRoles("supervisor"), validate(assignSupervisorSchema), assignSupervisor);
 router.post("/:id/invitations", protect, authorizeRoles("student"), validate(inviteMemberSchema), inviteMember);
 router.delete("/:id/members/:userId", protect, authorizeRoles("student"), removeMember);
 router.post("/:id/leave", protect, authorizeRoles("student"), leaveTeam);

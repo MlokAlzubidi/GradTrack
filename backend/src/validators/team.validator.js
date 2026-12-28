@@ -9,5 +9,4 @@ export const inviteMemberSchema = z.object({
 }).strict();
 
 export const assignSupervisorSchema = z.object({
-    supervisorId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid supervisor ID")
 }).strict();
