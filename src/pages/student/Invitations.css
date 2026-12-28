@@ -1,4 +1,4 @@
-.invitations-page {
+﻿.invitations-page {
   min-height: 100vh;
   background: #f5f3eb;
   color: #26372e;
@@ -176,6 +176,26 @@
   outline: 2px solid #527760;
   outline-offset: 3px;
 }
+
+html[data-theme="dark"] .invitations-page { color: var(--gt-text-primary); background: var(--gt-page-background); }
+html[data-theme="dark"] .invitations-page :is(.invitations-content, .invitation-card, .invitations-empty-state) { background: var(--gt-surface); color: var(--gt-text-primary); border-color: var(--gt-border); box-shadow: var(--gt-shadow); }
+html[data-theme="dark"] .invitations-page :is(h1, h2, strong, .invitation-full-label) { color: var(--gt-text-primary); }
+html[data-theme="dark"] .invitations-page :is(p, .invitations-eyebrow) { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .invitations-page a { color: var(--gt-forest); }
+html[data-theme="dark"] .invitations-page button { border-color: var(--gt-border); }
+html[data-theme="dark"] .invitations-page .invitations-message { color: var(--gt-info-text); background: var(--gt-info-surface); border-color: var(--gt-info-border); }
+html[data-theme="dark"] .invitations-page .invitations-message.error { color: var(--gt-error-text); background: var(--gt-error-surface); border-color: var(--gt-error-border); }
+html[data-theme="dark"] .invitations-page .invitations-message.success { color: var(--gt-success-text); background: var(--gt-success-surface); border-color: var(--gt-success-border); }
+html[data-theme="dark"] .invitations-page .invitation-accept { color: var(--gt-success-text); background: var(--gt-success-surface); border-color: var(--gt-success-border); }
+html[data-theme="dark"] .invitations-page .invitation-decline { color: var(--gt-error-text); background: var(--gt-error-surface); border-color: var(--gt-error-border); }
+html[data-theme="dark"] .invitations-page .invitation-full-label {
+  color: var(--gt-warning-text);
+  background: var(--gt-warning-surface);
+  border: 1px solid var(--gt-warning-border);
+}
+html[data-theme="dark"] .invitations-page .invitation-details p { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .invitations-page :is(button, a):focus-visible { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .invitations-page button:disabled { opacity: .58; }
 
 @media (max-width: 650px) {
   .invitations-content {

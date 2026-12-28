@@ -13,10 +13,15 @@
   display: grid;
   min-height: 100vh;
   place-items: center;
-  background: #f5f3eb;
-  color: #426b50;
+  background: var(--gt-page-background-soft, #f5f3eb);
+  color: var(--gt-loading-accent, #426b50);
   font-family: Arial, sans-serif;
   font-size: 14px;
+}
+
+html[data-theme="dark"] .route-loading {
+  background: var(--gt-page-background-soft);
+  color: var(--gt-loading-accent);
 }
 
 @keyframes gradtrackPageFadeUp {

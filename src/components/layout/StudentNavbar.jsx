@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContextState.js";
+import ThemeToggle from "../common/ThemeToggle.jsx";
 import "./StudentNavbar.css";
 
 const NOTIFICATIONS_STORAGE_KEY = "gradtrack-notifications";
@@ -345,6 +346,8 @@ function StudentNavbar({ teamStatus = "no-team" }) {
             )}
           </span>
         </NavLink>
+
+        <ThemeToggle className="student-nav-icon" />
 
         <NavLink
           to="/student/profile"

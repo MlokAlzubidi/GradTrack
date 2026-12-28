@@ -1,4 +1,4 @@
-.manage-team-page {
+﻿.manage-team-page {
   min-height: 100vh;
   background: #f5f3eb;
   color: #26372e;
@@ -397,4 +397,75 @@
   .manage-team-invite-controls button {
     width: 100%;
   }
+}
+
+html[data-theme="dark"] .manage-team-page {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-page-background);
+}
+html[data-theme="dark"] .manage-team-page :is(h1, h2, h3, h4, strong, label) { color: var(--gt-text-primary); }
+html[data-theme="dark"] .manage-team-page :is(p, small, time, .muted, [class*="eyebrow"], [class*="kicker"], [class*="description"], [class*="meta"]) { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .manage-team-page :is(a, a:visited) { color: var(--gt-forest); }
+html[data-theme="dark"] .manage-team-page :is(input, textarea, select) { color: var(--gt-text-primary); background-color: var(--gt-surface-elevated); border-color: var(--gt-border); }
+html[data-theme="dark"] .manage-team-page :is(input, textarea, select)::placeholder { color: var(--gt-text-secondary); opacity: .85; }
+html[data-theme="dark"] .manage-team-page :is(input, textarea, select):focus { border-color: var(--gt-forest); outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .manage-team-page :is(button, [role="button"]) { border-color: var(--gt-border); }
+html[data-theme="dark"] .manage-team-page :is(button, a, input, textarea, select):focus-visible { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .manage-team-page :is(button, input, textarea, select):disabled { opacity: .58; }
+html[data-theme="dark"] .manage-team-page :is([class*="status"][class*="success"], [class*="badge"][class*="success"], [class*="pill"][class*="success"], [class*="status"][class*="approved"], [class*="badge"][class*="approved"], [class*="pill"][class*="approved"], [class*="status"][class*="completed"], [class*="badge"][class*="completed"], [class*="pill"][class*="completed"], [class*="status"][class*="reviewed"], [class*="badge"][class*="reviewed"], [class*="pill"][class*="reviewed"]) { color: var(--gt-success-text); background-color: var(--gt-success-surface); border-color: var(--gt-success-border); }
+html[data-theme="dark"] .manage-team-page :is([class*="status"][class*="warning"], [class*="badge"][class*="warning"], [class*="pill"][class*="warning"], [class*="status"][class*="requested"], [class*="badge"][class*="requested"], [class*="pill"][class*="requested"], [class*="status"][class*="pending"], [class*="badge"][class*="pending"], [class*="pill"][class*="pending"]) { color: var(--gt-warning-text); background-color: var(--gt-warning-surface); border-color: var(--gt-warning-border); }
+html[data-theme="dark"] .manage-team-page :is([class*="status"][class*="error"], [class*="badge"][class*="error"], [class*="pill"][class*="error"], [class*="status"][class*="danger"], [class*="badge"][class*="danger"], [class*="pill"][class*="danger"], [class*="status"][class*="decline"], [class*="badge"][class*="decline"], [class*="pill"][class*="decline"]) { color: var(--gt-error-text); background-color: var(--gt-error-surface); border-color: var(--gt-error-border); }
+html[data-theme="dark"] .manage-team-page :is([class*="info-status"], [class*="status"][class*="in-progress"], [class*="badge"][class*="in-progress"], [class*="pill"][class*="in-progress"], [class*="status"][class*="to-do"], [class*="badge"][class*="to-do"], [class*="pill"][class*="to-do"]) { color: var(--gt-info-text); background-color: var(--gt-info-surface); border-color: var(--gt-info-border); }
+html[data-theme="dark"] .manage-team-page :is(button, a):hover { filter: brightness(1.12); }
+html[data-theme="dark"] .manage-team-page :is(button, a):disabled { filter: none; }
+
+html[data-theme="dark"] .manage-team-page button { color: var(--gt-text-primary); background: var(--gt-surface-elevated); }
+html[data-theme="dark"] .manage-team-page :is(button, a)[class*="primary"],
+html[data-theme="dark"] .manage-team-page :is(button, a)[class*="submit"],
+html[data-theme="dark"] .manage-team-page :is(button, a)[class*="accept"] { color: var(--gt-page-background); background: var(--gt-forest); border-color: var(--gt-forest); }
+html[data-theme="dark"] .manage-team-page select option { color: var(--gt-text-primary); background: var(--gt-surface); }
+html[data-theme="dark"] .manage-team-page :is(.manage-team-summary, .manage-team-members, .manage-team-invite-card) {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .manage-team-page :is(.manage-team-capacity, .manage-team-avatar, .manage-team-role, .manage-team-leader-leave-note) {
+  color: var(--gt-text-secondary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .manage-team-page .manage-team-pending-item {
+  background: transparent;
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .manage-team-page .manage-team-role.leader {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .manage-team-page .manage-team-message.success {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .manage-team-page .manage-team-message.error {
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
+}
+html[data-theme="dark"] .manage-team-page .manage-team-leave,
+html[data-theme="dark"] .manage-team-page .manage-team-remove {
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
+}
+html[data-theme="dark"] .manage-team-page .manage-team-remove:hover,
+html[data-theme="dark"] .manage-team-page .manage-team-leave:hover {
+  border-color: var(--gt-error-text);
+}
+html[data-theme="dark"] .manage-team-page .manage-team-invite-controls button {
+  color: var(--gt-page-background);
+  background: var(--gt-forest);
+  border-color: var(--gt-forest);
 }

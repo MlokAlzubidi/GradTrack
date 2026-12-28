@@ -302,19 +302,19 @@ function TasksProgress() {
       label: "To Do",
       count: todoTasks,
       className: "todo",
-      color: "#b6a16d",
+      color: "var(--tasks-progress-todo-color)",
     },
     {
       label: "In Progress",
       count: inProgressTasks,
       className: "in-progress",
-      color: "#6d9274",
+      color: "var(--tasks-progress-in-progress-color)",
     },
     {
       label: "Completed",
       count: completedTasks,
       className: "completed",
-      color: "#355b43",
+      color: "var(--tasks-progress-completed-color)",
     },
   ];
 

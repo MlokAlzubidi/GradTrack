@@ -361,3 +361,80 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+html[data-theme="dark"] .supervisor-teams-page {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-page-background);
+}
+html[data-theme="dark"] .supervisor-teams-page :is(h1, h2, h3, h4, h5, strong, label, th) { color: var(--gt-text-primary); }
+html[data-theme="dark"] .supervisor-teams-page :is(p, small, time, [class*="eyebrow"], [class*="description"], [class*="meta"], [class*="muted"]) { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .supervisor-teams-page :is(a, a:visited) { color: var(--gt-forest); }
+html[data-theme="dark"] .supervisor-teams-page :is([class*="card"]:not([class*="title"]):not([class*="heading"]):not([class*="copy"]):not([class*="content"]):not([class*="icon"]):not([class*="actions"]), [class*="panel"]:not([class*="title"]):not([class*="heading"]):not([class*="copy"]):not([class*="content"]), [class*="empty-state"], [class*="list-section"], [class*="modal"]:not([class*="title"]):not([class*="copy"]), [class*="dialog"]:not([class*="title"]):not([class*="copy"]), [class*="confirm"]:not([class*="title"]):not([class*="copy"]), [class*="table-wrap"], [class*="toolbar"], [class*="workspace"], [class*="consequence"]) {
+  color: var(--gt-text-primary); background: var(--gt-surface); border-color: var(--gt-border); box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .supervisor-teams-page :is(input, textarea, select) { color: var(--gt-text-primary); background: var(--gt-surface-elevated); border-color: var(--gt-border); }
+html[data-theme="dark"] .supervisor-teams-page :is(input, textarea, select)::placeholder { color: var(--gt-text-secondary); opacity: .85; }
+html[data-theme="dark"] .supervisor-teams-page :is(input, textarea, select):focus { border-color: var(--gt-forest); outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .supervisor-teams-page select option { color: var(--gt-text-primary); background: var(--gt-surface); }
+html[data-theme="dark"] .supervisor-teams-page button { color: var(--gt-text-primary); background: var(--gt-surface-elevated); border-color: var(--gt-border); }
+html[data-theme="dark"] .supervisor-teams-page :is(button, a, input, textarea, select):focus-visible { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .supervisor-teams-page :is(button, input, textarea, select):disabled { opacity: .58; }
+html[data-theme="dark"] .supervisor-teams-page :is([class*="primary"], [class*="approve"], [class*="refresh"], [class*="download"], [class*="view-button"], [class*="save-button"]) { color: var(--gt-page-background); background: var(--gt-forest); border-color: var(--gt-forest); }
+html[data-theme="dark"] .supervisor-teams-page :is([class*="status"][class*="success"], [class*="badge"][class*="success"], [class*="pill"][class*="success"], [class*="status"][class*="approved"], [class*="badge"][class*="approved"], [class*="pill"][class*="approved"], [class*="status"][class*="reviewed"], [class*="badge"][class*="reviewed"], [class*="pill"][class*="reviewed"], [class*="status"][class*="accepted"], [class*="badge"][class*="accepted"], [class*="pill"][class*="accepted"], [class*="status"][class*="available"], [class*="badge"][class*="available"], [class*="pill"][class*="available"]) { color: var(--gt-success-text); background: var(--gt-success-surface); border-color: var(--gt-success-border); }
+html[data-theme="dark"] .supervisor-teams-page :is([class*="status"][class*="warning"], [class*="badge"][class*="warning"], [class*="pill"][class*="warning"], [class*="status"][class*="pending"], [class*="badge"][class*="pending"], [class*="pill"][class*="pending"], [class*="status"][class*="revision"], [class*="badge"][class*="revision"], [class*="pill"][class*="revision"], [class*="status"][class*="changes-requested"], [class*="badge"][class*="changes-requested"], [class*="pill"][class*="changes-requested"]) { color: var(--gt-warning-text); background: var(--gt-warning-surface); border-color: var(--gt-warning-border); }
+html[data-theme="dark"] .supervisor-teams-page :is([class*="status"][class*="error"], [class*="badge"][class*="error"], [class*="pill"][class*="error"], [class*="status"][class*="danger"], [class*="badge"][class*="danger"], [class*="pill"][class*="danger"], [class*="status"][class*="rejected"], [class*="badge"][class*="rejected"], [class*="pill"][class*="rejected"], [class*="status"][class*="dissolved"], [class*="badge"][class*="dissolved"], [class*="pill"][class*="dissolved"], [class*="status"][class*="unavailable"], [class*="badge"][class*="unavailable"], [class*="pill"][class*="unavailable"]) { color: var(--gt-error-text); background: var(--gt-error-surface); border-color: var(--gt-error-border); }
+html[data-theme="dark"] .supervisor-teams-page :is([class*="info-status"], [class*="status"][class*="in-progress"], [class*="badge"][class*="in-progress"], [class*="pill"][class*="in-progress"], [class*="status"][class*="archived"], [class*="badge"][class*="archived"], [class*="pill"][class*="archived"]) { color: var(--gt-info-text); background: var(--gt-info-surface); border-color: var(--gt-info-border); }
+html[data-theme="dark"] .supervisor-teams-page :is(button, a):hover { filter: brightness(1.12); }
+html[data-theme="dark"] .supervisor-teams-page :is(button, a):disabled { filter: none; }
+html[data-theme="dark"] .supervisor-teams-page [class*="backdrop"] { background: var(--gt-overlay); }
+html[data-theme="dark"] .supervisor-teams-page :is(table, thead, tbody, tr, th, td) { border-color: var(--gt-border); }
+html[data-theme="dark"] .supervisor-teams-page :is(table, thead, tbody) { color: var(--gt-text-primary); background: var(--gt-surface); }
+html[data-theme="dark"] .supervisor-teams-page tr:hover { background: var(--gt-surface-elevated); }
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-directory {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-directory-heading {
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .supervisor-teams-page :is(.supervisor-teams-search, .supervisor-teams-status-filter) {
+  color: var(--gt-text-secondary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: none;
+}
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-search:focus-within {
+  border-color: var(--gt-forest);
+  box-shadow: var(--gt-focus-ring);
+}
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-search input,
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-status-filter select {
+  color: var(--gt-text-primary);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-search input::placeholder {
+  color: var(--gt-text-secondary);
+}
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-status-filter span {
+  color: var(--gt-text-secondary);
+}
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-empty {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-empty-icon {
+  color: var(--gt-info-text);
+  background: var(--gt-info-surface);
+  border-color: var(--gt-info-border);
+}
+html[data-theme="dark"] .supervisor-teams-page .supervisor-teams-table-scroll {
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  scrollbar-color: var(--gt-border) var(--gt-surface);
+}

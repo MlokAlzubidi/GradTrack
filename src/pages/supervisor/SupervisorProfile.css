@@ -585,3 +585,112 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+html[data-theme="dark"] .supervisor-profile-page {
+  color: var(--gt-text-primary);
+  background: var(--gt-page-background);
+}
+html[data-theme="dark"] .supervisor-profile-page :is(.supervisor-profile-header h2, .supervisor-profile-banner-copy h3, .supervisor-profile-section-heading h3, .supervisor-profile-info-item strong, .supervisor-profile-empty h2) {
+  color: var(--gt-text-primary);
+}
+html[data-theme="dark"] .supervisor-profile-page :is(.supervisor-profile-eyebrow, .supervisor-profile-header p, .supervisor-profile-banner-copy > span, .supervisor-profile-banner-copy p, .supervisor-profile-section-heading p, .supervisor-profile-info-item span, .supervisor-profile-field > small, .supervisor-profile-empty p) {
+  color: var(--gt-text-secondary);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-header-icon {
+  color: var(--gt-forest); background: var(--gt-surface-elevated); border-color: var(--gt-border);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-card {
+  color: var(--gt-text-primary); background: var(--gt-surface); border-color: var(--gt-border); box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-banner {
+  color: var(--gt-text-primary); background: var(--gt-surface-elevated); border-color: var(--gt-border);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-avatar {
+  color: #e3eadf; background: linear-gradient(145deg, #586f54, #435a47);
+  border-color: var(--gt-surface); box-shadow: 0 5px 14px rgba(5, 12, 8, 0.16);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-active-badge {
+  color: var(--gt-success-text); background: var(--gt-success-surface); border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-active-badge > span {
+  background: var(--gt-success-text); box-shadow: 0 0 0 3px var(--gt-success-surface);
+}
+
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability {
+  color: var(--gt-text-primary); background: var(--gt-surface-elevated); border-color: var(--gt-border); box-shadow: none;
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-copy h3 { color: var(--gt-text-primary); }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-copy > p { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-status.available { color: var(--gt-success-text); }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-status.unavailable { color: var(--gt-warning-text); }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-status.available > span {
+  background: var(--gt-success-text); box-shadow: 0 0 0 3px var(--gt-success-surface);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-status.unavailable > span {
+  background: var(--gt-warning-text); box-shadow: 0 0 0 3px var(--gt-warning-surface);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-toggle {
+  background: #536052; border-color: rgba(190, 203, 188, 0.18);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-toggle.on {
+  background: #78916f; border-color: #78916f;
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-toggle-thumb {
+  background: #edf1e8; box-shadow: 0 1px 3px rgba(5, 12, 8, 0.2);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-availability-toggle:focus-visible {
+  outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring);
+}
+
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-section-heading,
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-information-grid,
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-form {
+  color: var(--gt-text-primary); background: transparent; border-color: var(--gt-border); box-shadow: none;
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-edit-button {
+  color: var(--gt-forest-deep); background: rgba(169, 189, 158, 0.12); border-color: var(--gt-border);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-edit-button:hover { background: rgba(169, 189, 158, 0.18); }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-info-item {
+  color: var(--gt-text-primary); background: var(--gt-surface-elevated); border-color: var(--gt-border); box-shadow: none;
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-info-icon {
+  color: var(--gt-forest-deep); background: rgba(169, 189, 158, 0.12);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-field > label { color: var(--gt-text-primary); }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-input-wrap {
+  color: var(--gt-text-secondary); background: var(--gt-surface-elevated); border-color: var(--gt-border); box-shadow: none;
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-input-wrap:focus-within {
+  border-color: var(--gt-forest); box-shadow: var(--gt-focus-ring);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-input-wrap.read-only { background: #26332a; }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-input-wrap input,
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-input-wrap input[readonly] {
+  color: var(--gt-text-primary); background: transparent;
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-input-wrap input::placeholder { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-form-actions { border-color: var(--gt-border); }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-cancel-button {
+  color: var(--gt-text-primary); background: var(--gt-surface-elevated); border-color: var(--gt-border);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-cancel-button:hover { background: #334238; }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-save-button {
+  color: #17221b; background: #a9bd9e; border-color: #a9bd9e; box-shadow: none;
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-save-button:hover { background: #b9caaa; border-color: #b9caaa; }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-save-button:disabled,
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-cancel-button:disabled { opacity: .58; }
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-empty {
+  color: var(--gt-text-primary); background: var(--gt-surface); border-color: var(--gt-border); box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-alert.success {
+  color: var(--gt-success-text); background: var(--gt-success-surface); border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-alert.error,
+html[data-theme="dark"] .supervisor-profile-page .supervisor-profile-feedback.error {
+  color: var(--gt-error-text); background: var(--gt-error-surface); border-color: var(--gt-error-border);
+}
+html[data-theme="dark"] .supervisor-profile-page :is(button, a):focus-visible {
+  outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring);
+}

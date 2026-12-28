@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
 import { useAuth } from "../../context/AuthContextState.js";
+import ThemeToggle from "../common/ThemeToggle.jsx";
 import "./SupervisorLayout.css";
 
 const NOTIFICATIONS_KEY = "gradtrack-notifications";
@@ -377,6 +378,8 @@ function SupervisorLayout() {
               </span>
             )}
           </div>
+
+          <ThemeToggle className="supervisor-action-button" />
 
           <NavLink
             to="/supervisor/profile"

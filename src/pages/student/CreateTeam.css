@@ -1,4 +1,4 @@
-.create-team-page {
+﻿.create-team-page {
   min-height: 100vh;
   background: #f5f3eb;
   color: #26372e;
@@ -173,3 +173,54 @@
     transition: none;
   }
 }
+
+html[data-theme="dark"] .create-team-page {
+  color: var(--gt-text-primary);
+  background: var(--gt-page-background);
+}
+html[data-theme="dark"] .create-team-page .create-team-content {
+  background: transparent;
+}
+html[data-theme="dark"] .create-team-page .create-team-card {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .create-team-page .create-team-note {
+  color: var(--gt-text-secondary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: none;
+}
+html[data-theme="dark"] .create-team-page :is(h1, h2, strong, label) { color: var(--gt-text-primary); }
+html[data-theme="dark"] .create-team-page :is(p, .create-team-eyebrow) { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .create-team-page input,
+html[data-theme="dark"] .create-team-page textarea,
+html[data-theme="dark"] .create-team-page select {
+  color: var(--gt-text-primary); background: var(--gt-surface-elevated); border-color: var(--gt-border);
+}
+html[data-theme="dark"] .create-team-page :is(input, textarea, select)::placeholder { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .create-team-page :is(input, textarea, select):focus { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .create-team-page button { color: var(--gt-text-primary); border-color: var(--gt-border); }
+html[data-theme="dark"] .create-team-page a { color: var(--gt-forest); }
+html[data-theme="dark"] .create-team-page .create-team-message { color: var(--gt-info-text); background: var(--gt-info-surface); border-color: var(--gt-info-border); }
+html[data-theme="dark"] .create-team-page .create-team-manage-link {
+  color: var(--gt-page-background);
+  background: var(--gt-forest);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .create-team-page .create-team-manage-link:hover {
+  color: var(--gt-page-background);
+  background: var(--gt-forest-deep);
+}
+html[data-theme="dark"] .create-team-page .create-team-card form > button {
+  color: var(--gt-page-background);
+  background: var(--gt-forest);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .create-team-page .create-team-card form > button:hover {
+  background: var(--gt-forest-deep);
+}
+html[data-theme="dark"] .create-team-page :is(button, a):focus-visible { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .create-team-page :is(button, input, textarea, select):disabled { opacity: .58; }
