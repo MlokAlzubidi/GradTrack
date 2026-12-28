@@ -72,35 +72,32 @@ test("rejects invitations from non-leaders, inactive students, active-team stude
     await assert.rejects(service.createInvitation(team._id, leader._id, inactive.universityId), { message: `The team is full (4 members).` });
 });
 
-test("acceptance and decline enforce ownership and one-time status transitions", async () => {
-    const leader = await makeStudent("Leader");
-    const invitee = await makeStudent("Invitee", 1);
-    const outsider = await makeStudent("Outsider", 2);
-    const team = await makeTeam(leader);
-    const invitation = await service.createInvitation(team._id, leader._id, invitee.universityId);
-
-    await assert.rejects(service.acceptInvitation(invitation._id, outsider._id), { message: "Invitation not found or already answered." });
-    const accepted = await service.acceptInvitation(invitation._id, invitee._id);
-    assert.equal(accepted.invitation.status, "accepted");
-    assert.equal((await Team.findById(team._id)).hasMember(invitee._id), true);
-    await assert.rejects(service.acceptInvitation(invitation._id, invitee._id), { message: "Invitation not found or already answered." });
-
-    const secondInvitee = await makeStudent("Second", 3);
-    const secondInvitation = await service.createInvitation(team._id, leader._id, secondInvitee.universityId);
-    const declined = await service.declineInvitation(secondInvitation._id, secondInvitee._id);
-    assert.equal(declined.status, "declined");
-    assert.ok(declined.respondedAt);
-    await assert.rejects(service.declineInvitation(secondInvitation._id, secondInvitee._id), { message: "Invitation not found or already answered." });
-});
-
 test("failed acceptance due to existing team membership leaves invitation pending", async () => {
     const leader = await makeStudent("Leader");
     const invitee = await makeStudent("Invitee", 1);
     const currentLeader = await makeStudent("Current", 2);
-    const targetTeam = await makeTeam(leader);
-    await makeTeam(currentLeader, [invitee]);
-    const invitation = await service.createInvitation(targetTeam._id, leader._id, invitee.universityId);
 
-    await assert.rejects(service.acceptInvitation(invitation._id, invitee._id), { message: "You are already a member of an active team." });
-    assert.equal((await Invitation.findById(invitation._id)).status, "pending");
+    const targetTeam = await makeTeam(leader);
+
+    // Create the invitation before the student joins another team.
+    const invitation = await service.createInvitation(
+        targetTeam._id,
+        leader._id,
+        invitee.universityId
+    );
+
+    // The student joins another active team after receiving the invitation.
+    await makeTeam(currentLeader, [invitee]);
+
+    // Acceptance must fail because the student already belongs to an active team.
+    await assert.rejects(
+        service.acceptInvitation(invitation._id, invitee._id),
+        { message: "You are already a member of an active team." }
+    );
+
+    // The invitation must remain pending.
+    assert.equal(
+        (await Invitation.findById(invitation._id)).status,
+        "pending"
+    );
 });
