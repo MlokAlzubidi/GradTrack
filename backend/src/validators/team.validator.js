@@ -7,6 +7,3 @@ export const createTeamSchema = z.object({
 export const inviteMemberSchema = z.object({
     universityId: z.string().trim().regex(/^\d{11}$/)
 }).strict();
-
-export const assignSupervisorSchema = z.object({
-}).strict();

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import Team from "../models/team.model.js";
-import { assignSupervisor as assignSupervisorService, leaveTeam as leaveTeamService } from "../services/team.service.js";
+import { leaveTeam as leaveTeamService } from "../services/team.service.js";
 import { createInvitation } from "../services/invitation.service.js";
 
 const USER_FIELDS = "fullName email universityId staffId role";
@@ -47,13 +47,6 @@ export const getTeam = async (req, res, next) => {
     } catch (error) { return next(error); }
 };
 
-export const assignSupervisor = async (req, res, next) => {
-    try {
-        const team = await assignSupervisorService(req.params.id, req.user.userId);
-        await team.populate("leader members supervisor", USER_FIELDS);
-        return res.status(200).json({ success: true, message: "Supervisor selected successfully.", team });
-    } catch (error) { return next(error); }
-};
 
 export const inviteMember = async (req, res, next) => {
     try {
