@@ -606,3 +606,121 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+html[data-theme="dark"] .supervisor-dashboard-page {
+  --sd-page: var(--gt-page-background);
+  --sd-surface: var(--gt-surface);
+  --sd-raised: var(--gt-surface-elevated);
+  --sd-soft: color-mix(in srgb, var(--gt-surface-elevated) 82%, var(--gt-forest) 18%);
+  --sd-text: var(--gt-text-primary);
+  --sd-muted: var(--gt-text-secondary);
+  --sd-accent: var(--gt-forest);
+  --sd-border: var(--gt-border);
+  --sd-shadow: var(--gt-shadow);
+  --sd-shadow-hover: var(--gt-shadow-elevated);
+  color: var(--sd-text);
+  background: var(--sd-page);
+}
+
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-welcome {
+  color: var(--sd-text);
+  background: linear-gradient(118deg, #26362b 0%, #2b3a30 56%, #304036 100%);
+  border-color: var(--sd-border);
+  box-shadow: var(--sd-shadow);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-eyebrow { color: #c4d0bd; }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-welcome h2 { color: var(--sd-text); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-welcome-copy p { color: var(--sd-muted); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-welcome-art {
+  color: #ded5b8;
+  background: rgba(180, 198, 166, 0.1);
+  border-color: rgba(220, 228, 210, 0.12);
+  box-shadow: 0 6px 16px rgba(6, 13, 8, 0.1);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-art-glow { background: transparent; }
+
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-section-heading h3 { color: var(--sd-text); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-section-heading p { color: var(--sd-muted); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-refresh {
+  color: var(--sd-text); background: var(--sd-raised); border: 1px solid var(--sd-border); box-shadow: none;
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-refresh:hover { background: var(--sd-soft); }
+
+html[data-theme="dark"] .supervisor-dashboard-page :is(.supervisor-dashboard-stat-card, .supervisor-dashboard-secondary-stats > article, .supervisor-dashboard-activity-panel) {
+  color: var(--sd-text); background: var(--sd-surface); border-color: var(--sd-border); box-shadow: var(--sd-shadow);
+}
+html[data-theme="dark"] .supervisor-dashboard-page :is(.supervisor-dashboard-stat-card, .supervisor-dashboard-secondary-stats > article):hover {
+  background: var(--sd-raised); border-color: var(--sd-border); box-shadow: var(--sd-shadow-hover);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-stat-label { color: var(--sd-muted); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-stat-number { color: var(--sd-text); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-stat-card > p { color: var(--sd-muted); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-stat-card > a { color: var(--sd-accent); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-stat-card > a:hover { color: var(--sd-text); }
+
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-stat-icon.projects,
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-secondary-icon {
+  color: #c4d5b8; background: rgba(145, 174, 132, 0.14);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-stat-icon.proposals,
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-secondary-icon.revision {
+  color: #ded3ad; background: rgba(194, 183, 141, 0.14);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-stat-icon.submissions {
+  color: #c4d5c9; background: rgba(148, 177, 157, 0.14);
+}
+html[data-theme="dark"] .supervisor-dashboard-page :is(.supervisor-dashboard-stat-icon.approved, .supervisor-dashboard-secondary-icon.reviewed) {
+  color: var(--gt-success-text); background: rgba(122, 173, 128, 0.14);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-secondary-stats article > div:last-child > span { color: var(--sd-muted); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-secondary-stats strong { color: var(--sd-text); }
+
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-heading { border-color: var(--sd-border); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-heading h3 { color: var(--sd-text); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-heading p { color: var(--sd-muted); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-icon {
+  color: #c4d5b8; background: rgba(145, 174, 132, 0.14);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-icon.submissions {
+  color: #c4d5c9; background: rgba(148, 177, 157, 0.14);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-heading > a {
+  color: var(--sd-accent); background: var(--sd-raised); border-color: var(--sd-border);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-heading > a:hover {
+  color: var(--sd-text); background: var(--sd-soft);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-activity-item { border-color: var(--sd-border); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-activity-copy strong { color: var(--sd-text); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-activity-copy > span { color: var(--sd-muted); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-activity-file {
+  color: #c4d5b8; background: rgba(145, 174, 132, 0.14);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-empty {
+  color: var(--sd-muted); background: var(--sd-raised); border-color: var(--sd-border);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-empty strong { color: var(--sd-text); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-empty span { color: var(--sd-muted); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-footer { color: var(--sd-accent); border-color: var(--sd-border); }
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-panel-footer:hover {
+  color: var(--sd-text); background: var(--sd-raised);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-status.approved,
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-status.reviewed {
+  color: var(--gt-success-text); background: var(--gt-success-surface); border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-status.changes-requested {
+  color: var(--gt-warning-text); background: var(--gt-warning-surface); border-color: var(--gt-warning-border);
+}
+html[data-theme="dark"] .supervisor-dashboard-page :is(.supervisor-dashboard-status.pending, .supervisor-dashboard-status.pending-review) {
+  color: var(--gt-warning-text); background: var(--gt-warning-surface); border-color: var(--gt-warning-border);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-status.rejected {
+  color: var(--gt-error-text); background: var(--gt-error-surface); border-color: var(--gt-error-border);
+}
+html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-status.in-progress {
+  color: var(--gt-info-text); background: var(--gt-info-surface); border-color: var(--gt-info-border);
+}
+html[data-theme="dark"] .supervisor-dashboard-page :is(a, button):focus-visible {
+  outline-color: var(--sd-accent); box-shadow: var(--gt-focus-ring);
+}

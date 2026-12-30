@@ -15,7 +15,7 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
-import { getAssignedTeamIds, filterAssignedProjects } from "../../utils/supervisorAssignments";
+import { teamIsAssigned } from "../../utils/supervisorAssignments";
 import "./SupervisorDashboard.css";
 
 const PROJECTS_KEY = "gradtrack-projects";
@@ -58,15 +58,6 @@ function formatDate(value) {
     hour: "numeric",
     minute: "2-digit",
   }).format(date);
-}
-
-function getProjectTitle(project) {
-  return (
-    project?.title ||
-    project?.projectTitle ||
-    project?.name ||
-    "Untitled Project"
-  );
 }
 
 function getProposalTitle(proposal) {
@@ -115,10 +106,26 @@ function sortNewest(items, dateField) {
 function SupervisorDashboard() {
   const supervisor = getSupervisorSession();
   const [data, setData] = useState(loadDashboardData);
-  const assignedIds = getAssignedTeamIds(supervisor?.id);
-  const assignedProjects = filterAssignedProjects(data.projects, supervisor?.id);
-  const assignedProposals = data.proposals.filter((item) => assignedIds.has(String(item.teamId)));
-  const assignedTasks = data.tasks.filter((item) => assignedIds.has(String(item.teamId)));
+  const assignedIds = useMemo(
+    () => new Set(
+      data.teams
+        .filter((team) => teamIsAssigned(team, supervisor?.id))
+        .map((team) => String(team.id))
+    ),
+    [data.teams, supervisor?.id]
+  );
+  const assignedProjects = useMemo(
+    () => data.projects.filter((item) => assignedIds.has(String(item.teamId))),
+    [data.projects, assignedIds]
+  );
+  const assignedProposals = useMemo(
+    () => data.proposals.filter((item) => assignedIds.has(String(item.teamId))),
+    [data.proposals, assignedIds]
+  );
+  const assignedTasks = useMemo(
+    () => data.tasks.filter((item) => assignedIds.has(String(item.teamId))),
+    [data.tasks, assignedIds]
+  );
 
   function refreshData() {
     setData(loadDashboardData());
@@ -150,7 +157,7 @@ function SupervisorDashboard() {
 
   const submissions = useMemo(
     () => getTaskSubmissions(assignedTasks),
-    [data.tasks, supervisor?.id]
+    [assignedTasks]
   );
 
   const pendingProposals = assignedProposals.filter(

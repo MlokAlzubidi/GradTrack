@@ -1,5 +1,5 @@
-/* ==========================================
-   GradTrack — Submit Proposal
+﻿/* ==========================================
+   GradTrack â€” Submit Proposal
    Refined, consistent and responsive layout
    ========================================== */
 
@@ -1432,4 +1432,114 @@
   .proposal-button-spinner {
     animation-duration: 2s;
   }
+}
+
+html[data-theme="dark"] .submit-proposal-page {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-page-background);
+  --proposal-forest: var(--gt-text-primary);
+  --proposal-deep: var(--gt-forest-deep);
+  --proposal-green: var(--gt-forest);
+  --proposal-sage: var(--gt-green-muted);
+  --proposal-cream: var(--gt-page-background-soft);
+  --proposal-surface: var(--gt-surface);
+  --proposal-muted: var(--gt-text-secondary);
+  --proposal-border: var(--gt-border);
+}
+html[data-theme="dark"] .submit-proposal-page :is(h1, h2, h3, h4, strong, label) { color: var(--gt-text-primary); }
+html[data-theme="dark"] .submit-proposal-page :is(p, small, time, .muted, [class*="eyebrow"], [class*="kicker"], [class*="description"], [class*="meta"]) { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .submit-proposal-page :is(a, a:visited) { color: var(--gt-forest); }
+html[data-theme="dark"] .submit-proposal-page :is(input, textarea, select) { color: var(--gt-text-primary); background-color: var(--gt-surface-elevated); border-color: var(--gt-border); }
+html[data-theme="dark"] .submit-proposal-page :is(input, textarea, select)::placeholder { color: var(--gt-text-secondary); opacity: .85; }
+html[data-theme="dark"] .submit-proposal-page :is(input, textarea, select):focus { border-color: var(--gt-forest); outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .submit-proposal-page :is(button, [role="button"]) { border-color: var(--gt-border); }
+html[data-theme="dark"] .submit-proposal-page :is(button, a, input, textarea, select):focus-visible { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .submit-proposal-page :is(button, input, textarea, select):disabled { opacity: .58; }
+html[data-theme="dark"] .submit-proposal-page :is([class*="status"][class*="success"], [class*="badge"][class*="success"], [class*="pill"][class*="success"], [class*="status"][class*="approved"], [class*="badge"][class*="approved"], [class*="pill"][class*="approved"], [class*="status"][class*="completed"], [class*="badge"][class*="completed"], [class*="pill"][class*="completed"], [class*="status"][class*="reviewed"], [class*="badge"][class*="reviewed"], [class*="pill"][class*="reviewed"]) { color: var(--gt-success-text); background-color: var(--gt-success-surface); border-color: var(--gt-success-border); }
+html[data-theme="dark"] .submit-proposal-page :is([class*="status"][class*="warning"], [class*="badge"][class*="warning"], [class*="pill"][class*="warning"], [class*="status"][class*="requested"], [class*="badge"][class*="requested"], [class*="pill"][class*="requested"], [class*="status"][class*="pending"], [class*="badge"][class*="pending"], [class*="pill"][class*="pending"]) { color: var(--gt-warning-text); background-color: var(--gt-warning-surface); border-color: var(--gt-warning-border); }
+html[data-theme="dark"] .submit-proposal-page :is([class*="status"][class*="error"], [class*="badge"][class*="error"], [class*="pill"][class*="error"], [class*="status"][class*="danger"], [class*="badge"][class*="danger"], [class*="pill"][class*="danger"], [class*="status"][class*="decline"], [class*="badge"][class*="decline"], [class*="pill"][class*="decline"]) { color: var(--gt-error-text); background-color: var(--gt-error-surface); border-color: var(--gt-error-border); }
+html[data-theme="dark"] .submit-proposal-page :is([class*="info-status"], [class*="status"][class*="in-progress"], [class*="badge"][class*="in-progress"], [class*="pill"][class*="in-progress"], [class*="status"][class*="to-do"], [class*="badge"][class*="to-do"], [class*="pill"][class*="to-do"]) { color: var(--gt-info-text); background-color: var(--gt-info-surface); border-color: var(--gt-info-border); }
+html[data-theme="dark"] .submit-proposal-page :is(button, a):hover { filter: brightness(1.12); }
+html[data-theme="dark"] .submit-proposal-page :is(button, a):disabled { filter: none; }
+
+html[data-theme="dark"] .submit-proposal-page button { color: var(--gt-text-primary); background: var(--gt-surface-elevated); }
+html[data-theme="dark"] .submit-proposal-page :is(button, a)[class*="primary"],
+html[data-theme="dark"] .submit-proposal-page :is(button, a)[class*="submit"],
+html[data-theme="dark"] .submit-proposal-page :is(button, a)[class*="accept"] { color: var(--gt-page-background); background: var(--gt-forest); border-color: var(--gt-forest); }
+html[data-theme="dark"] .submit-proposal-page select option { color: var(--gt-text-primary); background: var(--gt-surface); }
+html[data-theme="dark"] .submit-proposal-page :is(.submit-proposal-card, .project-overview-card, .current-proposal-card, .proposal-form-card) {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .submit-proposal-page :is(.proposal-member-summary, .project-overview-body, .submit-proposal-current, .proposal-file-guidelines, .proposal-upload-box, .submit-proposal-selected-file, .proposal-no-document) {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: none;
+}
+html[data-theme="dark"] .submit-proposal-page .submit-proposal-feedback {
+  color: var(--gt-info-text);
+  background: var(--gt-info-surface);
+  border-color: var(--gt-info-border);
+}
+html[data-theme="dark"] .submit-proposal-page .submit-proposal-message.success {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .submit-proposal-page .submit-proposal-message.error {
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
+}
+html[data-theme="dark"] .submit-proposal-page .submit-proposal-message.info {
+  color: var(--gt-info-text);
+  background: var(--gt-info-surface);
+  border-color: var(--gt-info-border);
+}
+html[data-theme="dark"] .submit-proposal-page :is(.submit-proposal-header-icon, .proposal-section-icon, .upload-section-icon, .proposal-file-icon, .proposal-feedback-icon, .proposal-guideline-icon, .proposal-upload-icon, .selected-file-icon, .proposal-empty-icon) {
+  color: var(--gt-forest);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .submit-proposal-page :is(.proposal-team-chip, .project-overview-domain > strong, .proposal-revision-label, .proposal-optional-label) {
+  color: var(--gt-info-text);
+  background: var(--gt-info-surface);
+  border-color: var(--gt-info-border);
+}
+html[data-theme="dark"] .submit-proposal-page .proposal-status-pill.pending-review {
+  color: var(--gt-warning-text);
+  background: var(--gt-warning-surface);
+  border-color: var(--gt-warning-border);
+}
+html[data-theme="dark"] .submit-proposal-page :is(.proposal-status-pill.approved, .proposal-status-pill.accepted) {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .submit-proposal-page .proposal-status-pill.rejected {
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
+}
+html[data-theme="dark"] .submit-proposal-page .proposal-status-pill.changes-requested {
+  color: var(--gt-warning-text);
+  background: var(--gt-warning-surface);
+  border-color: var(--gt-warning-border);
+}
+html[data-theme="dark"] .submit-proposal-page .proposal-upload-box input[type="file"]::file-selector-button {
+  color: var(--gt-forest);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .submit-proposal-page .proposal-upload-box input[type="file"]::file-selector-button:hover {
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .submit-proposal-page .submit-proposal-download {
+  color: var(--gt-forest);
+  background: transparent;
+  border-color: var(--gt-border);
 }

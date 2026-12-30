@@ -117,3 +117,81 @@
     padding: 30px 24px;
   }
 }
+
+html[data-theme="dark"] .register-page {
+  background: linear-gradient(135deg, var(--gt-page-background), var(--gt-page-background-soft));
+}
+
+html[data-theme="dark"] .register-container {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow-elevated);
+}
+
+html[data-theme="dark"] .register-container h1,
+html[data-theme="dark"] .register-container h2,
+html[data-theme="dark"] .register-container .form-group label {
+  color: var(--gt-text-primary);
+}
+
+html[data-theme="dark"] .register-subtitle,
+html[data-theme="dark"] .register-container > p:not(.register-subtitle, .login-link),
+html[data-theme="dark"] .register-container .login-link {
+  color: var(--gt-text-secondary);
+}
+
+html[data-theme="dark"] .register-container .form-group input {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+
+html[data-theme="dark"] .register-container .form-group input::placeholder {
+  color: var(--gt-text-secondary);
+}
+
+html[data-theme="dark"] .register-container .form-group input:hover {
+  border-color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .register-container .form-group input:focus {
+  outline-color: var(--gt-forest);
+  border-color: var(--gt-forest);
+  box-shadow: var(--gt-focus-ring);
+}
+
+html[data-theme="dark"] .register-container .form-group input[aria-invalid="true"] {
+  border-color: var(--gt-error-text);
+  box-shadow: 0 0 0 3px rgba(240, 170, 160, 0.16);
+}
+
+html[data-theme="dark"] .register-container .error-message {
+  margin: 2px 0 12px;
+  padding: 11px 13px;
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border: 1px solid var(--gt-error-border);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+html[data-theme="dark"] .register-container form button {
+  background: var(--gt-forest);
+  color: var(--gt-page-background);
+}
+
+html[data-theme="dark"] .register-container form button:hover {
+  background: var(--gt-forest-deep);
+}
+
+html[data-theme="dark"] .register-container form button:disabled {
+  color: var(--gt-text-secondary);
+  background: var(--gt-surface-elevated);
+  cursor: wait;
+}
+
+html[data-theme="dark"] .register-container .login-link a {
+  color: var(--gt-forest);
+}

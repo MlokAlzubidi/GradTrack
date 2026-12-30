@@ -5,14 +5,21 @@ import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 import App from "./App.jsx";
 import { ensureDemoDataInitialized } from "./data/mockData";
+import { DEMO_MODE_ENABLED } from "./config/demoMode.js";
+import { AuthProvider } from "./context/AuthContext.jsx";
+import { ThemeProvider } from "./context/ThemeContext.jsx";
 
-// Initialize browser demo data once before the first React render.
-ensureDemoDataInitialized();
+// هاي تهيئة بيانات الديمو، موقفينها مؤقتًا.
+if (DEMO_MODE_ENABLED) ensureDemoDataInitialized();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <ThemeProvider>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   </StrictMode>
 );

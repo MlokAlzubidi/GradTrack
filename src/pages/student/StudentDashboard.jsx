@@ -1,4 +1,19 @@
 import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  BarChart3,
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  FileText,
+  FolderKanban,
+  Mail,
+  Plus,
+  Send,
+  Sparkles,
+  Upload,
+  UsersRound,
+} from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
 import "./StudentDashboard.css";
 
@@ -156,7 +171,7 @@ function StudentDashboard() {
   const actions = !hasTeam
     ? [
         {
-          icon: "＋",
+          icon: UsersRound,
           title: "Create a Team",
           description:
             "Start your graduation project journey by creating a team.",
@@ -164,7 +179,7 @@ function StudentDashboard() {
           label: "Create Team",
         },
         {
-          icon: "↗",
+          icon: Mail,
           title: "Team Invitations",
           description:
             "Review invitations sent to your university ID.",
@@ -175,7 +190,7 @@ function StudentDashboard() {
     : isLeader
       ? [
           {
-            icon: "♧",
+            icon: UsersRound,
             title: "Manage Team",
             description:
               "View team members and manage your team.",
@@ -183,7 +198,7 @@ function StudentDashboard() {
             label: "Manage Team",
           },
           {
-            icon: "▤",
+            icon: ClipboardCheck,
             title: "Team Tasks",
             description:
               "Review every task and shared deliverable.",
@@ -191,7 +206,7 @@ function StudentDashboard() {
             label: "View Team Tasks",
           },
           {
-            icon: "✓",
+            icon: CheckCircle2,
             title: "Manage Tasks",
             description:
               "Create tasks and assign them to yourself or your members.",
@@ -199,7 +214,7 @@ function StudentDashboard() {
             label: "Manage Tasks",
           },
           {
-            icon: "↗",
+            icon: BarChart3,
             title: "Tasks & Progress",
             description:
               "Monitor completion, workload, and overdue tasks.",
@@ -207,7 +222,7 @@ function StudentDashboard() {
             label: "View Progress",
           },
           {
-            icon: "▤",
+            icon: FileText,
             title: "Project Registration",
             description:
               "Open your graduation project registration.",
@@ -215,7 +230,7 @@ function StudentDashboard() {
             label: "Open Registration",
           },
           {
-            icon: "↥",
+            icon: Upload,
             title: "Submit Proposal",
             description:
               "Submit or revise the project proposal.",
@@ -225,7 +240,7 @@ function StudentDashboard() {
         ]
       : [
           {
-            icon: "♧",
+            icon: UsersRound,
             title: "My Team",
             description:
               "View your team and its members.",
@@ -233,7 +248,7 @@ function StudentDashboard() {
             label: "View Team",
           },
           {
-            icon: "✓",
+            icon: CheckCircle2,
             title: "My Tasks",
             description:
               "Review assigned tasks and update their status.",
@@ -241,7 +256,7 @@ function StudentDashboard() {
             label: "View My Tasks",
           },
           {
-            icon: "▤",
+            icon: ClipboardCheck,
             title: "Team Tasks",
             description:
               "Explore tasks and deliverables shared by teammates.",
@@ -249,7 +264,7 @@ function StudentDashboard() {
             label: "View Team Tasks",
           },
           {
-            icon: "↥",
+            icon: FileText,
             title: "Proposal Status & Feedback",
             description:
               "Read the proposal status and supervisor feedback.",
@@ -288,6 +303,27 @@ function StudentDashboard() {
             </p>
           </div>
 
+          <svg className="dashboard-header-waves" viewBox="0 0 1100 180" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="dashboard-wave-lower" x1="0" y1="0" x2="1" y2="0.2">
+                <stop offset="0%" stopColor="var(--dashboard-sage)" stopOpacity="0.02" />
+                <stop offset="48%" stopColor="var(--dashboard-sage)" stopOpacity="0.3" />
+                <stop offset="100%" stopColor="var(--dashboard-art-leaf)" stopOpacity="0.12" />
+              </linearGradient>
+              <linearGradient id="dashboard-wave-upper" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="var(--dashboard-sage)" stopOpacity="0.02" />
+                <stop offset="100%" stopColor="var(--dashboard-sage)" stopOpacity="0.24" />
+              </linearGradient>
+              <linearGradient id="dashboard-wave-shadow" x1="0" y1="0" x2="0.8" y2="1">
+                <stop offset="0%" stopColor="var(--dashboard-art-mid)" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="var(--dashboard-forest)" stopOpacity="0.04" />
+              </linearGradient>
+            </defs>
+            <path d="M0 148C165 145 287 164 420 146C537 130 609 77 712 79C812 81 858 126 948 116C1017 108 1060 83 1100 79V180H0Z" fill="url(#dashboard-wave-lower)" />
+            <path d="M0 164C203 159 313 176 444 157C546 142 601 111 676 114C767 118 821 164 917 156C1001 150 1045 128 1100 124V180H0Z" fill="url(#dashboard-wave-shadow)" />
+            <path d="M613 0C686 32 715 76 786 91C882 111 970 48 1100 27V0Z" fill="url(#dashboard-wave-upper)" />
+          </svg>
+
           <span className={`dashboard-role ${teamStatus}`}>
             {isLeader
               ? "Team Leader"
@@ -299,7 +335,7 @@ function StudentDashboard() {
 
         <section className="dashboard-status">
           <div className="dashboard-status-icon">
-            {hasTeam ? "✓" : "＋"}
+            {hasTeam ? <Check size={29} strokeWidth={3} /> : <Plus size={29} />}
           </div>
 
           <div className="dashboard-status-copy">
@@ -330,6 +366,15 @@ function StudentDashboard() {
             )}
           </div>
 
+          {hasTeam && (
+            <UsersRound
+              className="dashboard-status-art"
+              size={76}
+              strokeWidth={1.35}
+              aria-hidden="true"
+            />
+          )}
+
           <Link
             className="dashboard-status-link"
             to={
@@ -345,7 +390,7 @@ function StudentDashboard() {
               : isLeader
                 ? "Manage Team"
                 : "View My Team"}
-            <span aria-hidden="true"> →</span>
+            <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </section>
 
@@ -361,8 +406,9 @@ function StudentDashboard() {
             <article className="dashboard-overview-card">
               <div className="dashboard-overview-top">
                 <span className="dashboard-overview-icon">
-                  ♧
+                  <UsersRound size={23} />
                 </span>
+                <UsersRound className="dashboard-overview-art" size={67} aria-hidden="true" />
 
                 <span className="dashboard-muted-label">
                   TEAM
@@ -399,8 +445,9 @@ function StudentDashboard() {
             <article className="dashboard-overview-card">
               <div className="dashboard-overview-top">
                 <span className="dashboard-overview-icon">
-                  ✓
+                  <ClipboardCheck size={23} />
                 </span>
+                <ClipboardCheck className="dashboard-overview-art" size={68} aria-hidden="true" />
 
                 <span className="dashboard-muted-label">
                   TASKS
@@ -436,8 +483,9 @@ function StudentDashboard() {
             <article className="dashboard-overview-card">
               <div className="dashboard-overview-top">
                 <span className="dashboard-overview-icon">
-                  ▤
+                  <FolderKanban size={23} />
                 </span>
+                <FolderKanban className="dashboard-overview-art" size={68} aria-hidden="true" />
 
                 <span className="dashboard-muted-label">
                   PROJECT
@@ -484,19 +532,17 @@ function StudentDashboard() {
                 className="dashboard-action-card"
                 key={action.title}
               >
-                <span
-                  className="dashboard-action-icon"
-                  aria-hidden="true"
-                >
-                  {action.icon}
+                <span className="dashboard-action-icon" aria-hidden="true">
+                  <action.icon size={23} strokeWidth={2.4} />
                 </span>
+                <action.icon className="dashboard-action-art" size={62} strokeWidth={1.4} aria-hidden="true" />
 
                 <h3>{action.title}</h3>
                 <p>{action.description}</p>
 
                 <Link to={action.link}>
                   {action.label}
-                  <span aria-hidden="true"> →</span>
+                  <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               </article>
             ))}
@@ -504,7 +550,9 @@ function StudentDashboard() {
         </section>
 
         <footer className="dashboard-footer">
-          <span className="dashboard-footer-icon">✦</span>
+          <span className="dashboard-footer-icon"><Sparkles size={20} /></span>
+
+          <Send className="dashboard-footer-art" size={62} strokeWidth={1.35} aria-hidden="true" />
 
           <p>
             <strong>Stay organized, one step at a time.</strong>
