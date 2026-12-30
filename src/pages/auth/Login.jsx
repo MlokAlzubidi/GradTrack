@@ -1,74 +1,113 @@
+
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { GraduationCap, ArrowRight, LockKeyhole } from "lucide-react";
 import "./Login.css";
-import { getAllMockStudents } from "../../data/mockData";
+import api from "../../services/api";
+import { useAuth } from "../../context/AuthContextState.js";
+import { getAllMockStudents } from "../../data/mockData.js";
+import { DEMO_MODE_ENABLED } from "../../config/demoMode.js";
 
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { setSession, startDemoStudentSession } = useAuth();
 
   const [universityId, setUniversityId] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+
+    if (isLoading) return;
+
     setError("");
 
-    const students = getAllMockStudents();
-
-    const student = students.find(
-      (student) =>
-        student.universityId === universityId.trim() &&
-        student.password === password
-    );
-
-    if (!student) {
-      setError("Invalid university ID or password.");
+    if (!/^\d{11}$/.test(universityId)) {
+      setError("University ID must contain exactly 11 digits.");
       return;
     }
 
-    let savedProfileName = student.name;
+    setIsLoading(true);
 
     try {
-      const savedOverrides = localStorage.getItem(
-        "gradtrack-student-profile-overrides"
+      // هاي مطابقة حسابات الطلاب التجريبية، وموقوفة مؤقتًا.
+      const demoStudent = DEMO_MODE_ENABLED && getAllMockStudents().find(
+        (student) =>
+          student.role === "student" &&
+          String(student.universityId) === universityId &&
+          student.password === password
       );
 
-      const profileOverrides = savedOverrides
-        ? JSON.parse(savedOverrides)
-        : {};
+      if (DEMO_MODE_ENABLED && demoStudent) {
+        if (!startDemoStudentSession(demoStudent)) {
+          throw new Error("Could not start the demo student session.");
+        }
 
-      const editedName =
-        profileOverrides?.[student.universityId]?.name;
+        const requestedPath = location.state?.from?.pathname;
+        const destination = requestedPath?.startsWith("/student/")
+          ? requestedPath
+          : "/student/dashboard";
 
-      if (
-        typeof editedName === "string" &&
-        editedName.trim()
-      ) {
-        savedProfileName = editedName.trim();
+        navigate(destination, { replace: true });
+        return;
       }
-    } catch {
-      // Use the original account name if the saved override cannot be read.
+
+      const response = await api.post("/auth/login", {
+        identifier: universityId,
+        password,
+        role: "student",
+      });
+
+      const { token, user } = response.data;
+
+      // Verify login response
+      if (!token || !user?._id || user.role !== "student") {
+        throw new Error("Invalid login response from server.");
+      }
+
+      // Save JWT token
+      sessionStorage.setItem("gradtrack-token", token);
+
+      // Remove any previous supervisor session
+      sessionStorage.removeItem("gradtrack-current-supervisor");
+
+      // Save current student information
+      const currentStudent = {
+        id: user._id,
+        universityId: user.universityId,
+        name: user.fullName,
+        role: user.role,
+      };
+
+      sessionStorage.setItem(
+        "gradtrack-current-student",
+        JSON.stringify(currentStudent)
+      );
+      setSession(token, user);
+
+      // Allow only student dashboard destinations
+      const requestedPath = location.state?.from?.pathname;
+
+      const destination =
+        requestedPath?.startsWith("/student/")
+          ? requestedPath
+          : "/student/dashboard";
+
+      navigate(destination, { replace: true });
+
+    } catch (error) {
+      setError(
+        error.response?.data?.errors?.[0]?.message ||
+          error.response?.data?.message ||
+          error.message ||
+          "Login failed. Please try again."
+      );
+    } finally {
+      setIsLoading(false);
     }
-
-    const currentStudent = {
-      universityId: student.universityId,
-      name: savedProfileName,
-      role: student.role,
-      teamStatus: student.teamStatus,
-      teamId: student.teamId,
-    };
-
-    // Keep the signed-in account isolated to this browser tab.
-    sessionStorage.setItem(
-      "gradtrack-current-student",
-      JSON.stringify(currentStudent)
-    );
-
-    const destination = location.state?.from?.pathname || "/student/dashboard";
-    navigate(destination, { replace: true });
   }
 
   return (
@@ -107,9 +146,11 @@ function Login() {
           <h2>Welcome Back</h2>
         </div>
 
-        <p className="login-description">
-          Sign in to continue to your account.
-        </p>
+        {location.state?.registrationSuccess && (
+          <p className="login-success-message" role="status">
+            {location.state.registrationSuccess}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
@@ -121,8 +162,12 @@ function Login() {
               id="universityId"
               name="universityId"
               type="text"
-              placeholder="Enter your university ID"
+              placeholder="Enter your 11-digit university ID"
               autoComplete="username"
+              inputMode="numeric"
+              maxLength={11}
+              pattern="[0-9]{11}"
+              title="Enter exactly 11 digits (0–9)."
               value={universityId}
               onChange={(event) =>
                 setUniversityId(event.target.value)
@@ -162,9 +207,13 @@ function Login() {
             </Link>
           </div>
 
-          <button type="submit" className="login-submit-button">
-            <span>Sign In</span>
-            <ArrowRight size={17} />
+          <button
+            type="submit"
+            className="login-submit-button"
+            disabled={isLoading}
+          >
+            <span>{isLoading ? "Signing In..." : "Sign In"}</span>
+            {!isLoading && <ArrowRight size={17} />}
           </button>
         </form>
 

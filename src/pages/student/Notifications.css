@@ -1,4 +1,4 @@
-.notifications-page {
+﻿.notifications-page {
   --notifications-bg: #f5f3eb;
   --notifications-surface: #fffefa;
   --notifications-forest: #294638;
@@ -518,6 +518,13 @@
   line-height: 1.75;
 }
 
+.notifications-note {
+  margin: 25px 0 0;
+  color: #8a9186;
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+
 @keyframes notificationsFadeUp {
   from {
     opacity: 0;
@@ -686,4 +693,110 @@
   .notification-card-status {
     display: none;
   }
+}
+
+html[data-theme="dark"] .notifications-page {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-page-background);
+  --notifications-bg: var(--gt-page-background);
+  --notifications-surface: var(--gt-surface);
+  --notifications-forest: var(--gt-text-primary);
+  --notifications-green: var(--gt-forest);
+  --notifications-sage: var(--gt-green-muted);
+  --notifications-border: var(--gt-border);
+  --notifications-muted: var(--gt-text-secondary);
+}
+html[data-theme="dark"] .notifications-page :is(h1, h2, h3, h4, strong, label) { color: var(--gt-text-primary); }
+html[data-theme="dark"] .notifications-page :is(p, small, time, .muted, [class*="eyebrow"], [class*="kicker"], [class*="description"], [class*="meta"]) { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .notifications-page :is(a, a:visited) { color: var(--gt-forest); }
+html[data-theme="dark"] .notifications-page :is(input, textarea, select) { color: var(--gt-text-primary); background-color: var(--gt-surface-elevated); border-color: var(--gt-border); }
+html[data-theme="dark"] .notifications-page :is(input, textarea, select)::placeholder { color: var(--gt-text-secondary); opacity: .85; }
+html[data-theme="dark"] .notifications-page :is(input, textarea, select):focus { border-color: var(--gt-forest); outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .notifications-page :is(button, [role="button"]) { border-color: var(--gt-border); }
+html[data-theme="dark"] .notifications-page :is(button, a, input, textarea, select):focus-visible { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .notifications-page :is(button, input, textarea, select):disabled { opacity: .58; }
+html[data-theme="dark"] .notifications-page :is([class*="status"][class*="success"], [class*="badge"][class*="success"], [class*="pill"][class*="success"], [class*="status"][class*="approved"], [class*="badge"][class*="approved"], [class*="pill"][class*="approved"], [class*="status"][class*="completed"], [class*="badge"][class*="completed"], [class*="pill"][class*="completed"], [class*="status"][class*="reviewed"], [class*="badge"][class*="reviewed"], [class*="pill"][class*="reviewed"]) { color: var(--gt-success-text); background-color: var(--gt-success-surface); border-color: var(--gt-success-border); }
+html[data-theme="dark"] .notifications-page :is([class*="status"][class*="warning"], [class*="badge"][class*="warning"], [class*="pill"][class*="warning"], [class*="status"][class*="requested"], [class*="badge"][class*="requested"], [class*="pill"][class*="requested"], [class*="status"][class*="pending"], [class*="badge"][class*="pending"], [class*="pill"][class*="pending"]) { color: var(--gt-warning-text); background-color: var(--gt-warning-surface); border-color: var(--gt-warning-border); }
+html[data-theme="dark"] .notifications-page :is([class*="status"][class*="error"], [class*="badge"][class*="error"], [class*="pill"][class*="error"], [class*="status"][class*="danger"], [class*="badge"][class*="danger"], [class*="pill"][class*="danger"], [class*="status"][class*="decline"], [class*="badge"][class*="decline"], [class*="pill"][class*="decline"]) { color: var(--gt-error-text); background-color: var(--gt-error-surface); border-color: var(--gt-error-border); }
+html[data-theme="dark"] .notifications-page :is([class*="info-status"], [class*="status"][class*="in-progress"], [class*="badge"][class*="in-progress"], [class*="pill"][class*="in-progress"], [class*="status"][class*="to-do"], [class*="badge"][class*="to-do"], [class*="pill"][class*="to-do"]) { color: var(--gt-info-text); background-color: var(--gt-info-surface); border-color: var(--gt-info-border); }
+html[data-theme="dark"] .notifications-page :is(button, a):hover { filter: brightness(1.12); }
+html[data-theme="dark"] .notifications-page :is(button, a):disabled { filter: none; }
+
+html[data-theme="dark"] .notifications-page button { color: var(--gt-text-primary); background: var(--gt-surface-elevated); }
+html[data-theme="dark"] .notifications-page :is(button, a)[class*="primary"],
+html[data-theme="dark"] .notifications-page :is(button, a)[class*="submit"],
+html[data-theme="dark"] .notifications-page :is(button, a)[class*="accept"] { color: var(--gt-page-background); background: var(--gt-forest); border-color: var(--gt-forest); }
+html[data-theme="dark"] .notifications-page select option { color: var(--gt-text-primary); background: var(--gt-surface); }
+html[data-theme="dark"] .notifications-page :is(.notifications-content > .notifications-empty, .notifications-panel, .notifications-summary-card, .notification-card) {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .notifications-page .notifications-panel .notifications-empty {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-theme="dark"] .notifications-page .notifications-panel-header {
+  border-bottom-color: var(--gt-border);
+}
+html[data-theme="dark"] .notifications-page .notifications-toolbar {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .notifications-page .notification-card.unread {
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .notifications-page :is(.notifications-header-icon, .notifications-summary-icon, .notifications-empty-icon, .notification-icon) {
+  color: var(--gt-forest);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .notifications-page .notifications-header-dot {
+  border-color: var(--gt-surface);
+}
+html[data-theme="dark"] .notifications-page .notifications-summary-icon.unread-icon {
+  color: var(--gt-warning-text);
+  background: var(--gt-warning-surface);
+}
+html[data-theme="dark"] .notifications-page .notification-icon.invitation {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+}
+html[data-theme="dark"] .notifications-page .notification-icon.proposal {
+  color: var(--gt-info-text);
+  background: var(--gt-info-surface);
+}
+html[data-theme="dark"] .notifications-page .notification-new-label {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .notifications-page .notifications-filter {
+  color: var(--gt-text-secondary);
+  background: transparent;
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .notifications-page .notifications-filter.active {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .notifications-page .notifications-mark-all {
+  color: var(--gt-page-background);
+  background: var(--gt-forest);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .notifications-page .notification-open-link {
+  color: var(--gt-forest);
+  background: transparent;
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .notifications-page .notifications-message {
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
 }

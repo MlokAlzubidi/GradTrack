@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
@@ -8,6 +9,8 @@ import {
   Menu,
   X,
 } from "lucide-react";
+import { useAuth } from "../../context/AuthContextState.js";
+import ThemeToggle from "../common/ThemeToggle.jsx";
 import "./StudentNavbar.css";
 
 const NOTIFICATIONS_STORAGE_KEY = "gradtrack-notifications";
@@ -161,6 +164,7 @@ function NavigationGroup({
 
 function StudentNavbar({ teamStatus = "no-team" }) {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const [openGroup, setOpenGroup] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -208,9 +212,10 @@ function StudentNavbar({ teamStatus = "no-team" }) {
     setMobileMenuOpen(!mobileMenuOpen);
   }
 
-  function handleLogout() {
-    sessionStorage.removeItem(CURRENT_STUDENT_KEY);
-    navigate("/");
+  async function handleLogout() {
+    await logout();
+    closeMenu();
+    navigate("/login", { replace: true });
   }
 
   return (
@@ -226,8 +231,8 @@ function StudentNavbar({ teamStatus = "no-team" }) {
         onClick={closeMenu}
       >
         <span className="student-brand-icon">
-  <GraduationCap size={25} strokeWidth={1.8} />
-</span>
+          <GraduationCap size={25} strokeWidth={1.8} />
+        </span>
 
         <span className="student-sidebar-brand-text">
           Grad<span>Track</span>
@@ -240,7 +245,9 @@ function StudentNavbar({ teamStatus = "no-team" }) {
         className="student-mobile-menu-toggle"
         onClick={toggleMobileMenu}
         aria-label={
-          mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+          mobileMenuOpen
+            ? "Close navigation menu"
+            : "Open navigation menu"
         }
         aria-expanded={mobileMenuOpen}
         aria-controls="student-navigation"
@@ -339,6 +346,8 @@ function StudentNavbar({ teamStatus = "no-team" }) {
             )}
           </span>
         </NavLink>
+
+        <ThemeToggle className="student-nav-icon" />
 
         <NavLink
           to="/student/profile"

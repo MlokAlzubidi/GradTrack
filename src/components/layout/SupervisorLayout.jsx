@@ -10,6 +10,7 @@ import {
 import {
   GraduationCap,
   LayoutDashboard,
+  UsersRound,
   FolderKanban,
   FileCheck2,
   Files,
@@ -21,10 +22,9 @@ import {
   ChevronDown,
   ClipboardList,
 } from "lucide-react";
-import {
-  clearSupervisorSession,
-  getSupervisorSession,
-} from "../../utils/supervisorAuth";
+import { getSupervisorSession } from "../../utils/supervisorAuth";
+import { useAuth } from "../../context/AuthContextState.js";
+import ThemeToggle from "../common/ThemeToggle.jsx";
 import "./SupervisorLayout.css";
 
 const NOTIFICATIONS_KEY = "gradtrack-notifications";
@@ -50,6 +50,7 @@ function readSupervisorNotifications(supervisor) {
 
 function SupervisorLayout() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const location = useLocation();
 
   const [supervisor, setSupervisor] = useState(
@@ -118,14 +119,9 @@ function SupervisorLayout() {
     };
   }, []);
 
-  // Close expanded menus after navigating to another page.
-  useEffect(() => {
-    setMobileMenuOpen(false);
-    setReviewsOpen(false);
-  }, [location.pathname]);
-
-  function handleLogout() {
-    clearSupervisorSession();
+  // Logout supervisor
+  async function handleLogout() {
+    await logout();
     setMobileMenuOpen(false);
     navigate("/supervisor/login", { replace: true });
   }
@@ -158,8 +154,9 @@ function SupervisorLayout() {
           </span>
 
           <span className="supervisor-brand-name">
-  <span className="supervisor-brand-grad">Grad</span><span className="supervisor-brand-track">Track</span>
-</span>
+            <span className="supervisor-brand-grad">Grad</span>
+            <span className="supervisor-brand-track">Track</span>
+          </span>
         </Link>
 
         <nav
@@ -186,6 +183,22 @@ function SupervisorLayout() {
           </NavLink>
 
           <NavLink
+            to="/supervisor/teams"
+            onClick={closeMenus}
+            className={({ isActive }) =>
+              `supervisor-nav-link ${
+                isActive ? "active" : ""
+              }`
+            }
+          >
+            <UsersRound
+              className="supervisor-mobile-nav-icon"
+              size={17}
+            />
+            <span>Teams</span>
+          </NavLink>
+
+          <NavLink
             to="/supervisor/projects"
             onClick={closeMenus}
             className={({ isActive }) =>
@@ -201,8 +214,19 @@ function SupervisorLayout() {
             <span>Projects</span>
           </NavLink>
 
-          <NavLink to="/supervisor/assignments" onClick={closeMenus} className={({ isActive }) => `supervisor-nav-link ${isActive ? "active" : ""}`}>
-            <ClipboardList className="supervisor-mobile-nav-icon" size={17} />
+          <NavLink
+            to="/supervisor/assignments"
+            onClick={closeMenus}
+            className={({ isActive }) =>
+              `supervisor-nav-link ${
+                isActive ? "active" : ""
+              }`
+            }
+          >
+            <ClipboardList
+              className="supervisor-mobile-nav-icon"
+              size={17}
+            />
             <span>Requests</span>
           </NavLink>
 
@@ -262,7 +286,7 @@ function SupervisorLayout() {
             </div>
           </div>
 
-          {/* These links remain available in the mobile menu too. */}
+          {/* Mobile notifications */}
           <NavLink
             to="/supervisor/notifications"
             onClick={closeMenus}
@@ -285,6 +309,7 @@ function SupervisorLayout() {
             )}
           </NavLink>
 
+          {/* Mobile profile */}
           <NavLink
             to="/supervisor/profile"
             onClick={closeMenus}
@@ -301,6 +326,7 @@ function SupervisorLayout() {
             <span>Profile</span>
           </NavLink>
 
+          {/* Mobile logout */}
           <button
             type="button"
             className="supervisor-nav-link supervisor-mobile-logout"
@@ -315,48 +341,45 @@ function SupervisorLayout() {
         </nav>
 
         <div className="supervisor-topbar-actions">
-         
+          <div className="supervisor-bell-clean">
+            <NavLink
+              to="/supervisor/notifications"
+              className="supervisor-bell-clean__link"
+              aria-label="Notifications"
+              title={
+                unreadCount > 0
+                  ? `${unreadCount} unread notifications`
+                  : "Notifications"
+              }
+            >
+              <span
+                className={`supervisor-bell-clean__orb ${
+                  unreadCount > 0 ? "has-unread" : ""
+                }`}
+              >
+                {unreadCount > 0 && (
+                  <span
+                    className="supervisor-bell-clean__aura"
+                    aria-hidden="true"
+                  />
+                )}
 
+                <Bell
+                  className="supervisor-bell-clean__icon"
+                  size={19}
+                  strokeWidth={2}
+                />
+              </span>
+            </NavLink>
 
-<div className="supervisor-bell-clean">
-  <NavLink
-    to="/supervisor/notifications"
-    className="supervisor-bell-clean__link"
-    aria-label="Notifications"
-    title={
-      unreadCount > 0
-        ? `${unreadCount} unread notifications`
-        : "Notifications"
-    }
-  >
-    <span
-      className={`supervisor-bell-clean__orb ${
-        unreadCount > 0 ? "has-unread" : ""
-      }`}
-    >
-      {unreadCount > 0 && (
-        <span
-          className="supervisor-bell-clean__aura"
-          aria-hidden="true"
-        />
-      )}
+            {unreadCount > 0 && (
+              <span className="supervisor-bell-clean__badge">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </div>
 
-      <Bell
-        className="supervisor-bell-clean__icon"
-        size={19}
-        strokeWidth={2}
-      />
-    </span>
-  </NavLink>
-
-  {unreadCount > 0 && (
-    <span className="supervisor-bell-clean__badge">
-      {unreadCount > 99 ? "99+" : unreadCount}
-    </span>
-  )}
-</div>
-
-
+          <ThemeToggle className="supervisor-action-button" />
 
           <NavLink
             to="/supervisor/profile"

@@ -1,23 +1,25 @@
+import { DEMO_MODE_ENABLED } from "../config/demoMode.js";
+
 export const mockStudents = [
   {
-    universityId: "2023001",
-    password: "123456",
+    universityId: "20230000001",
+    password: "12345678",
     name: "Student One",
     role: "student",
     teamStatus: "no-team",
     teamId: null,
   },
   {
-    universityId: "2023002",
-    password: "123456",
+    universityId: "20230000002",
+    password: "12345678",
     name: "Student Two",
     role: "student",
     teamStatus: "member",
     teamId: "team-001",
   },
   {
-    universityId: "2023003",
-    password: "123456",
+    universityId: "20230000003",
+    password: "12345678",
     name: "Malak Mohammad",
     role: "student",
     teamStatus: "leader",
@@ -44,7 +46,8 @@ export function getRegisteredStudents() {
 export function getAllMockStudents() {
   // الحسابات التجريبية الأصلية والحسابات المسجّلة حديثًا.
   const students = [
-    ...mockStudents,
+    // هاي حسابات الديمو؛ ما بنحمّلها إلا لما يكون وضع الديمو شغّال.
+    ...(DEMO_MODE_ENABLED ? mockStudents : []),
     ...getRegisteredStudents(),
   ];
 
@@ -80,7 +83,41 @@ export function getAllMockStudents() {
   }));
 }
 
+export function updateMockStudentProfile(universityId, profileUpdates) {
+  // تحديث حسابات الديمو موقف مؤقتًا مع باقي ميزات الديمو.
+  if (!DEMO_MODE_ENABLED) return null;
+
+  const studentId = String(universityId || "");
+  const student = getAllMockStudents().find(
+    (item) => String(item.universityId) === studentId
+  );
+  if (!student) return null;
+
+  const STUDENT_OVERRIDES_KEY = "gradtrack-student-overrides";
+  const overrides = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STUDENT_OVERRIDES_KEY) || "{}");
+      return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  })();
+
+  const safeUpdates = {};
+  if (typeof profileUpdates?.name === "string") safeUpdates.name = profileUpdates.name;
+  if (typeof profileUpdates?.email === "string") safeUpdates.email = profileUpdates.email;
+  overrides[studentId] = { ...(overrides[studentId] || {}), ...safeUpdates };
+  localStorage.setItem(STUDENT_OVERRIDES_KEY, JSON.stringify(overrides));
+
+  return { ...student, ...safeUpdates };
+}
+
 export function registerMockStudent(newStudent) {
+  // تسجيل الطلاب محليًا جزء من الديمو، وموقفينه مؤقتًا.
+  if (!DEMO_MODE_ENABLED) {
+    return { success: false, message: "Demo mode is disabled." };
+  }
+
   const students = getAllMockStudents();
 
   const alreadyExists = students.some(
@@ -113,6 +150,9 @@ export function registerMockStudent(newStudent) {
 // Initialize consistent demo records for the built-in sample accounts.
 // This runs only when the records are missing; it does not overwrite user-created teams or tasks.
 export function ensureDemoDataInitialized() {
+  // هاي تهيئة بيانات الديمو؛ ما بنضيف فرق أو مهام وإحنا موقفين الديمو.
+  if (!DEMO_MODE_ENABLED) return false;
+
   const TEAMS_KEY = "gradtrack-teams";
   const TASKS_KEY = "gradtrack-team-tasks";
 
@@ -129,26 +169,26 @@ export function ensureDemoDataInitialized() {
       }
     }
 
-    // The built-in demo accounts 2023002 and 2023003 reference team-001.
+    // The built-in demo accounts 20230000002 and 20230000003 reference team-001.
     // Ensure that team record exists so My Team, Manage Tasks, and proposal pages agree.
     if (!safeTeams.some((team) => String(team.id) === "team-001")) {
       const demoTeam = {
         id: "team-001",
         name: "GradTrack Demo Team",
-        leaderId: "2023003",
+        leaderId: "20230000003",
         leaderName: "Malak Mohammad",
-        memberIds: ["2023003", "2023002"],
+        memberIds: ["20230000003", "20230000002"],
         members: [
           {
-            id: "2023003",
-            universityId: "2023003",
+            id: "20230000003",
+            universityId: "20230000003",
             name: "Malak Mohammad",
             role: "leader",
             joinedAt: "2026-10-28T00:00:00.000Z",
           },
           {
-            id: "2023002",
-            universityId: "2023002",
+            id: "20230000002",
+            universityId: "20230000002",
             name: "Student Two",
             role: "member",
             joinedAt: "2026-10-28T00:00:00.000Z",
@@ -175,11 +215,11 @@ export function ensureDemoDataInitialized() {
           title: "Research Project Requirements",
           description:
             "Research the problem and prepare the initial requirements document.",
-          assigneeId: "2023002",
+          assigneeId: "20230000002",
           assigneeName: "Student Two",
           dueDate: "2026-11-05",
           status: "In Progress",
-          createdBy: "2023003",
+          createdBy: "20230000003",
           createdAt: "2026-10-28T00:00:00.000Z",
           requiresSubmission: true,
           requiresSupervisorReview: true,
@@ -192,11 +232,11 @@ export function ensureDemoDataInitialized() {
           title: "Prepare Project Documentation",
           description:
             "Organize the project documentation and key decisions.",
-          assigneeId: "2023003",
+          assigneeId: "20230000003",
           assigneeName: "Malak Mohammad",
           dueDate: "2026-11-12",
           status: "To Do",
-          createdBy: "2023003",
+          createdBy: "20230000003",
           createdAt: "2026-10-28T00:00:00.000Z",
           requiresSubmission: true,
           requiresSupervisorReview: false,
