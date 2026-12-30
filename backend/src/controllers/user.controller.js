@@ -42,28 +42,21 @@ export const getMe = async (req, res) => {
     }
 };
 
+
+// List real supervisor accounts with only the fields needed by project registration.
 export const listSupervisors = async (req, res) => {
     try {
-        const supervisors = await User.find({ role: "supervisor", isActive: true })
-            .select("_id fullName email staffId acceptingSupervision")
+        const supervisors = await User.find({ role: "supervisor" })
+            .select("_id fullName acceptingSupervision")
             .sort({ fullName: 1 });
 
         return res.status(200).json({
             success: true,
-            message: "Supervisors retrieved successfully.",
-            supervisors: supervisors.map((supervisor) => {
-                const id = supervisor._id.toString();
-
-                return {
-                    _id: id,
-                    id,
-                    fullName: supervisor.fullName,
-                    name: supervisor.fullName,
-                    email: supervisor.email,
-                    staffId: supervisor.staffId,
-                    acceptingSupervision: supervisor.acceptingSupervision === true
-                };
-            })
+            supervisors: supervisors.map((supervisor) => ({
+                id: supervisor._id.toString(),
+                name: supervisor.fullName,
+                acceptingSupervision: supervisor.acceptingSupervision === true
+            }))
         });
     } catch (error) {
         console.error("List supervisors error:", error.message);
@@ -74,6 +67,7 @@ export const listSupervisors = async (req, res) => {
         });
     }
 };
+
 
 // Update the currently authenticated user's profile
 export const updateMe = async (req, res) => {
