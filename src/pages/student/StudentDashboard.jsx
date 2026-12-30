@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
 import { fetchMyTeam } from "../../services/teamApi";
+import { syncStudentTasks } from "../../services/taskApi";
 import "./StudentDashboard.css";
 
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
@@ -153,12 +154,14 @@ function getDashboardData() {
 }
 
 function StudentDashboard() {
-  // نحدّث فريق الطالب من الباكند، وبعدها بنعيد حساب الداشبورد.
+  // نحدّث فريق الطالب ومهامه من الباكند، وبعدها بنعيد حساب الداشبورد.
   const [, setTeamSyncCount] = useState(0);
 
   useEffect(() => {
     let active = true;
-    fetchMyTeam()
+    // إذا فشل جلب المهام، منكتفي بتحديث الفريق.
+    syncStudentTasks()
+      .catch(() => fetchMyTeam())
       .then(() => {
         if (active) setTeamSyncCount((count) => count + 1);
       })
