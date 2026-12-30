@@ -1,10 +1,18 @@
 import express from "express";
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
-import teamRoutes from "./routes/team.routes.js";
-import invitationRoutes from "./routes/invitation.routes.js";
 import helmet from "helmet";
 import cors from "cors";
+import notificationRoutes from "./routes/notification.routes.js";
+import deviceTokenRoutes from "./routes/deviceToken.routes.js";
+import taskRoutes from "./routes/task.routes.js";
+import submissionRoutes from "./routes/submission.routes.js";
+import teamRoutes from "./routes/team.routes.js";
+import invitationRoutes from "./routes/invitation.routes.js";
+import projectRoutes from "./routes/project.routes.js";
+import proposalRoutes from "./routes/proposal.routes.js";
+import multer from "multer";
+import { cleanupUploadedFiles } from "./config/multer.config.js";
 
 const createApp = () => {
     const app = express();
@@ -25,8 +33,14 @@ const createApp = () => {
     // Routes
     app.use("/api/auth", authRoutes);
     app.use("/api/users", userRoutes);
+    app.use("/api/notifications", notificationRoutes);
+    app.use("/api/device-tokens", deviceTokenRoutes);
+    app.use("/api/tasks", taskRoutes);
+    app.use("/api/submissions", submissionRoutes);
     app.use("/api/teams", teamRoutes);
     app.use("/api/invitations", invitationRoutes);
+    app.use("/api/projects", projectRoutes);
+    app.use("/api/projects", proposalRoutes);
     // Health Check
     app.get("/", (req, res) => {
         res.status(200).json({
@@ -44,7 +58,7 @@ const createApp = () => {
     });
 
     // Global Error Handler
-    app.use((error, req, res, next) => {
+    app.use(async (error, req, res, next) => {
         // If response was already sent
         if (res.headersSent) {
             return next(error);
@@ -54,8 +68,25 @@ const createApp = () => {
         let message = "Internal Server Error";
         let errors;
 
+        try {
+            await cleanupUploadedFiles(req);
+        } catch (cleanupError) {
+            console.error("Upload cleanup failed:", cleanupError.message);
+        }
+
+        if (error instanceof multer.MulterError) {
+            statusCode = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+            message = error.code === "LIMIT_FILE_SIZE"
+                ? "Uploaded file exceeds the 25 MB size limit."
+                : error.code === "LIMIT_FILE_COUNT"
+                    ? "Only one file may be uploaded."
+                    : error.code === "LIMIT_PART_COUNT"
+                        ? "Too many multipart form parts."
+                        : error.message;
+        }
+
         // 1. MongoDB Duplicate Key Error
-        if (error.code === 11000) {
+        else if (error.code === 11000) {
             statusCode = 409;
             message = "This value already exists.";
 
