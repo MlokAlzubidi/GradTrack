@@ -179,6 +179,22 @@ test("Only the leader can invite, and only free students", async () => {
     assert.equal((await api("POST", `/api/teams/${teamId}/invitations`, leader.token, { universityId: "123" })).status, 400);
 });
 
+test("Leader sees the team's pending invitations", async () => {
+    const leader = await createStudent();
+    const member = await createStudent();
+    const invited = await createStudent();
+    const teamId = await createTeamFor(leader);
+    await joinTeam(leader, teamId, member);
+    await invite(leader, teamId, invited);
+
+    const { status, body } = await api("GET", `/api/teams/${teamId}/invitations`, leader.token);
+    assert.equal(status, 200);
+    assert.equal(body.invitations.length, 1);
+    assert.equal(body.invitations[0].invitee.universityId, invited.universityId);
+
+    assert.equal((await api("GET", `/api/teams/${teamId}/invitations`, member.token)).status, 403, "member is not the leader");
+});
+
 test("Student in another active team cannot be invited", async () => {
     const leaderA = await createStudent();
     const leaderB = await createStudent();

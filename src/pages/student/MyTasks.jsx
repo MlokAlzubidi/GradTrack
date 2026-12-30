@@ -1,13 +1,17 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
-import { addNotification } from "../../utils/notifications";
+import { apiErrorMessage } from "../../services/teamApi";
+import {
+  downloadSubmission,
+  MAX_SUBMISSION_SIZE,
+  startTask,
+  submitTaskFile,
+  syncStudentTasks,
+} from "../../services/taskApi";
 import "./MyTasks.css";
 
-const TASKS_STORAGE_KEY = "gradtrack-team-tasks";
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
-const TEAMS_STORAGE_KEY = "gradtrack-teams";
-const MAX_FILE_SIZE = 500 * 1024;
 
 // قراءة بيانات الحساب الحالي من جلسة هذا التبويب.
 function readCurrentStudent() {
@@ -20,84 +24,6 @@ function readCurrentStudent() {
   } catch {
     return null;
   }
-}
-
-// قراءة البيانات المحفوظة بأمان.
-function readLocalArray(key) {
-  try {
-    const savedValue = localStorage.getItem(key);
-
-    if (!savedValue) return [];
-
-    const parsedValue = JSON.parse(savedValue);
-
-    return Array.isArray(parsedValue) ? parsedValue : [];
-  } catch {
-    return [];
-  }
-}
-
-// البحث عن فريق الطالب الحالي.
-function getCurrentTeam(student) {
-  if (!student?.universityId) return null;
-
-  const teams = readLocalArray(TEAMS_STORAGE_KEY);
-
-  if (student.teamId) {
-    const team = teams.find(
-      (item) => item.id === student.teamId
-    );
-
-    if (team) return team;
-  }
-
-  // احتياطًا إذا لم يكن teamId موجودًا في الحساب.
-  return (
-    teams.find((team) => {
-      const memberIds = [
-        team.leaderId,
-        ...(Array.isArray(team.memberIds) ? team.memberIds : []),
-        ...(Array.isArray(team.members)
-          ? team.members.map(
-              (member) => member.universityId || member.id
-            )
-          : []),
-      ].filter(Boolean);
-
-      return memberIds.some(
-        (id) =>
-          String(id) === String(student.universityId)
-      );
-    }) || null
-  );
-}
-
-// حفظ قائمة المهام المشتركة كاملة حتى لا تتأثر الفرق الأخرى.
-function saveTasks(updatedTasks) {
-  try {
-    localStorage.setItem(
-      TASKS_STORAGE_KEY,
-      JSON.stringify(updatedTasks)
-    );
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// قراءة محتوى الملف حتى يظهر في Team Tasks.
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => resolve(reader.result);
-
-    reader.onerror = () =>
-      reject(new Error("Could not read the selected file."));
-
-    reader.readAsDataURL(file);
-  });
 }
 
 // تنسيق تاريخ مراجعة المشرف.
@@ -121,20 +47,15 @@ function getReviewStatusClass(status) {
     .replace(/^-|-$/g, "");
 }
 
-function createSubmissionMetadata(taskId, studentId) {
-  const submittedAt = new Date();
-  return {
-    id: `${taskId}-${studentId}-${submittedAt.getTime()}`,
-    submittedAt: submittedAt.toISOString(),
-  };
-}
-
 function MyTasks() {
   const currentStudent = readCurrentStudent();
-  const currentTeam = getCurrentTeam(currentStudent);
-
   const studentId = currentStudent?.universityId;
-  const studentName = currentStudent?.name || "Team Member";
+
+  const [currentTeam, setCurrentTeam] = useState(null);
+  const [teamTasks, setTeamTasks] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [busyTaskId, setBusyTaskId] = useState("");
+  const [pageError, setPageError] = useState("");
 
   const isLeader =
     Boolean(currentTeam) &&
@@ -146,42 +67,28 @@ function MyTasks() {
       : "member"
     : "no-team";
 
-  const [allTasks, setAllTasks] = useState(() =>
-    readLocalArray(TASKS_STORAGE_KEY)
-  );
-
   const [selectedFiles, setSelectedFiles] = useState({});
   const [messages, setMessages] = useState({});
 
-  // تحديث المهام إذا راجع المشرف التسليم من تبويب آخر.
-  useEffect(() => {
-    function refreshTasks(event) {
-      if (
-        !event ||
-        !event.key ||
-        event.key === TASKS_STORAGE_KEY
-      ) {
-        setAllTasks(readLocalArray(TASKS_STORAGE_KEY));
-      }
+  // تحميل المهام من الباكند، وتحديثها لما الطالب يرجع للصفحة.
+  const refreshTasks = useCallback(async () => {
+    try {
+      const result = await syncStudentTasks();
+      setCurrentTeam(result.team);
+      setTeamTasks(result.tasks);
+      setPageError("");
+    } catch (error) {
+      setPageError(apiErrorMessage(error, "Could not load your tasks."));
+    } finally {
+      setIsLoading(false);
     }
-
-    window.addEventListener("storage", refreshTasks);
-    window.addEventListener("focus", refreshTasks);
-
-    return () => {
-      window.removeEventListener("storage", refreshTasks);
-      window.removeEventListener("focus", refreshTasks);
-    };
   }, []);
 
-  // نعرض المهام التابعة للفريق الحالي فقط.
-  const teamTasks = currentTeam
-    ? allTasks.filter(
-        (task) =>
-          task &&
-          String(task.teamId) === String(currentTeam.id)
-      )
-    : [];
+  useEffect(() => {
+    refreshTasks();
+    window.addEventListener("focus", refreshTasks);
+    return () => window.removeEventListener("focus", refreshTasks);
+  }, [refreshTasks]);
 
   // نعرض للطالب المهام المسندة إليه باستخدام رقمه الجامعي.
   const myTasks = teamTasks.filter(
@@ -189,44 +96,22 @@ function MyTasks() {
       String(task.assigneeId) === String(studentId)
   );
 
-  // تحديث حالة المهمة وحفظها في المصدر المشترك.
-  function handleStatusChange(taskId, newStatus) {
-    if (!currentTeam || !studentId) return;
+  function setTaskMessage(taskId, text) {
+    setMessages((current) => ({ ...current, [taskId]: text }));
+  }
 
-    const task = myTasks.find(
-      (item) => item.id === taskId
-    );
-
-    if (!task) {
-      setMessages((current) => ({
-        ...current,
-        [taskId]: "This task is not assigned to your account.",
-      }));
-      return;
+  // بدء العمل على المهمة (To Do ← In Progress).
+  async function handleStartTask(taskId) {
+    setBusyTaskId(taskId);
+    try {
+      await startTask(taskId);
+      await refreshTasks();
+      setTaskMessage(taskId, "Task status updated.");
+    } catch (error) {
+      setTaskMessage(taskId, apiErrorMessage(error, "Could not update the task status."));
+    } finally {
+      setBusyTaskId("");
     }
-
-    const updatedTasks = allTasks.map((item) =>
-      item.id === taskId &&
-      String(item.teamId) === String(currentTeam.id)
-        ? { ...item, status: newStatus }
-        : item
-    );
-
-    if (!saveTasks(updatedTasks)) {
-      setMessages((current) => ({
-        ...current,
-        [taskId]:
-          "Could not save the status. Browser storage may be full.",
-      }));
-      return;
-    }
-
-    setAllTasks(updatedTasks);
-
-    setMessages((current) => ({
-      ...current,
-      [taskId]: "Task status updated.",
-    }));
   }
 
   // اختيار ملف قبل إرساله.
@@ -236,186 +121,52 @@ function MyTasks() {
       [taskId]: file,
     }));
 
-    setMessages((current) => ({
-      ...current,
-      [taskId]: "",
-    }));
+    setTaskMessage(taskId, "");
   }
 
-  // إرسال الملف وتسجيله ضمن تسليمات المهمة المشتركة.
+  // رفع الملف على السيرفر، والمهمة بتصير Completed وبتروح للمشرف للمراجعة.
   async function handleSubmit(event, taskId) {
     event.preventDefault();
 
     // الاحتفاظ بمرجع النموذج قبل أي عملية async.
     const form = event.currentTarget;
 
-    if (!currentTeam || !studentId) {
-      setMessages((current) => ({
-        ...current,
-        [taskId]: "Please sign in and join a team first.",
-      }));
-      return;
-    }
-
-    const task = myTasks.find(
-      (item) => item.id === taskId
-    );
-
-    if (!task) {
-      setMessages((current) => ({
-        ...current,
-        [taskId]: "This task is not assigned to your account.",
-      }));
-      return;
-    }
-
     const selectedFile = selectedFiles[taskId];
 
     if (!selectedFile) {
-      setMessages((current) => ({
-        ...current,
-        [taskId]: "Please select a file before submitting.",
-      }));
+      setTaskMessage(taskId, "Please select a file before submitting.");
       return;
     }
 
-    if (selectedFile.size > MAX_FILE_SIZE) {
-      setMessages((current) => ({
-        ...current,
-        [taskId]:
-          "Files must be 500 KB or smaller. Please choose a smaller file.",
-      }));
+    if (selectedFile.size > MAX_SUBMISSION_SIZE) {
+      setTaskMessage(taskId, "Files must be 25 MB or smaller. Please choose a smaller file.");
       return;
     }
 
+    setBusyTaskId(taskId);
     try {
-      const fileData = await readFileAsDataUrl(selectedFile);
-      const submissionMetadata = createSubmissionMetadata(taskId, studentId);
-
-      const newSubmission = {
-        id: submissionMetadata.id,
-        studentId,
-        studentName,
-        fileName: selectedFile.name,
-        fileType:
-          selectedFile.type || "application/octet-stream",
-        fileSize: selectedFile.size,
-        fileData,
-        submittedAt: submissionMetadata.submittedAt,
-
-        // Only tasks explicitly assigned for supervisor review enter the review queue.
-        reviewStatus:
-          task.requiresSupervisorReview === true
-            ? "Pending Review"
-            : "Not Required",
-        supervisorFeedback: "",
-        reviewedAt: null,
-        reviewedBy: null,
-      };
-
-      // قراءة أحدث نسخة قبل الحفظ للمحافظة على أي مراجعة
-      // أو تعديل حصل منذ فتح الصفحة.
-      const latestTasks = readLocalArray(TASKS_STORAGE_KEY);
-
-      const latestTask = latestTasks.find(
-        (item) =>
-          item.id === taskId &&
-          String(item.teamId) === String(currentTeam.id)
-      );
-
-      if (!latestTask) {
-        setMessages((current) => ({
-          ...current,
-          [taskId]:
-            "This task could not be found in saved data. Refresh and try again.",
-        }));
-        return;
-      }
-
-      const previousSubmissions = Array.isArray(
-        latestTask.submissions
-      )
-        ? latestTask.submissions
-        : [];
-
-        const isResubmission = previousSubmissions.some(
-  (submission) =>
-    String(submission.studentId) === String(studentId)
-);
-
-      // نحتفظ بتسليمات الزملاء ونستبدل آخر تسليم لهذا الطالب.
-      const otherSubmissions = previousSubmissions.filter(
-        (submission) =>
-          String(submission.studentId) !== String(studentId)
-      );
-
-      const updatedTasks = latestTasks.map((item) =>
-        item.id === taskId &&
-        String(item.teamId) === String(currentTeam.id)
-          ? {
-              ...item,
-              status: "Completed",
-              submittedFile: selectedFile.name,
-              submissions: [
-                ...otherSubmissions,
-                newSubmission,
-              ],
-            }
-          : item
-      );
-
-      if (!saveTasks(updatedTasks)) {
-        setMessages((current) => ({
-          ...current,
-          [taskId]:
-            "Could not save the submission. Try a smaller file.",
-        }));
-        return;
-      }
-
-// Notify the supervisor only when the task explicitly requires review.
-      if (task.requiresSupervisorReview === true) {
-        try {
-          addNotification({
-            id: `supervisor-task-${newSubmission.id}`,
-            // الإشعار بروح للمشرف المعيّن للفريق، مش لحساب ديمو ثابت.
-            recipientId: currentTeam.supervisorId,
-            type: "task",
-            title: isResubmission
-              ? "Task Submission Updated"
-              : "New Task Submission",
-            message: `${studentName} ${
-              isResubmission ? "resubmitted" : "submitted"
-            } the task "${task.title}" for team "${currentTeam.name || "the team"}".`,
-            link: "/supervisor/submissions",
-            relatedId: newSubmission.id,
-          });
-        } catch {
-          // Keep the successfully saved student submission intact.
-        }
-      }
-
-      setAllTasks(updatedTasks);
-
+      await submitTaskFile(taskId, selectedFile);
       setSelectedFiles((current) => ({
         ...current,
         [taskId]: null,
       }));
 
-      // تفريغ حقل الملف بعد نجاح الحفظ.
+      // تفريغ حقل الملف بعد نجاح الرفع.
       form.reset();
+      await refreshTasks();
+      setTaskMessage(taskId, "Submitted successfully! Your supervisor will review the file.");
+    } catch (error) {
+      setTaskMessage(taskId, apiErrorMessage(error, "Could not upload the file. Please try again."));
+    } finally {
+      setBusyTaskId("");
+    }
+  }
 
-      setMessages((current) => ({
-        ...current,
-        [taskId]:
-          "Submitted successfully! Your team can view and download the file in Team Tasks.",
-      }));
-    } catch {
-      setMessages((current) => ({
-        ...current,
-        [taskId]:
-          "Could not read or save the selected file. Please try again.",
-      }));
+  async function handleDownload(submission) {
+    try {
+      await downloadSubmission(submission.apiId, submission.fileName);
+    } catch (error) {
+      setPageError(apiErrorMessage(error, "Could not download the file."));
     }
   }
 
@@ -435,7 +186,15 @@ function MyTasks() {
           </p>
         </header>
 
-        {!currentTeam ? (
+        {pageError && (
+          <p className="my-task-message" role="alert">{pageError}</p>
+        )}
+
+        {isLoading ? (
+          <section className="my-task-card">
+            <p className="my-task-description">Loading your tasks...</p>
+          </section>
+        ) : !currentTeam ? (
           <section className="my-task-card">
             <h2>You are not in a team yet</h2>
 
@@ -497,26 +256,19 @@ function MyTasks() {
                     </time>
                   </p>
 
-                  <div className="my-task-status-control">
-                    <label htmlFor={`task-status-${task.id}`}>
-                      Update status
-                    </label>
-
-                    <select
-                      id={`task-status-${task.id}`}
-                      value={task.status || "To Do"}
-                      onChange={(event) =>
-                        handleStatusChange(
-                          task.id,
-                          event.target.value
-                        )
-                      }
-                    >
-                      <option value="To Do">To Do</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Completed">Completed</option>
-                    </select>
-                  </div>
+                  {task.status === "To Do" && (
+                    <div className="my-task-status-control">
+                      <span>Ready to begin?</span>
+                      <button
+                        type="button"
+                        className="my-task-start-button"
+                        onClick={() => handleStartTask(task.id)}
+                        disabled={busyTaskId === task.id}
+                      >
+                        Start Task
+                      </button>
+                    </div>
+                  )}
 
                   {task.requiresSubmission !== false && (
                     <form
@@ -540,8 +292,10 @@ function MyTasks() {
                         }
                       />
 
-                      <button type="submit">
-                        {mySubmission
+                      <button type="submit" disabled={busyTaskId === task.id || mySubmission?.reviewStatus === "Pending Review" || mySubmission?.reviewStatus === "Reviewed"}>
+                        {busyTaskId === task.id
+                          ? "Uploading..."
+                          : mySubmission
                           ? "Submit Revised File"
                           : "Submit File"}
                       </button>
@@ -549,8 +303,12 @@ function MyTasks() {
                       {mySubmission && (
                         <p className="my-task-submitted-file">
                           Your latest submission:{" "}
-                          {mySubmission.fileName}. You can upload
-                          a revised file if needed.
+                          {mySubmission.fileName}.{" "}
+                          {mySubmission.reviewStatus === "Changes Requested"
+                            ? "Upload a revised file below."
+                            : mySubmission.reviewStatus === "Pending Review"
+                              ? "You can upload a new version after the supervisor reviews it."
+                              : "This submission has been approved."}
                         </p>
                       )}
 
@@ -599,7 +357,13 @@ function MyTasks() {
 
                       <div className="my-task-review-file">
                         <strong>Submitted file</strong>
-                        <span>{mySubmission.fileName}</span>
+                        <button
+                          type="button"
+                          className="my-task-download-link"
+                          onClick={() => handleDownload(mySubmission)}
+                        >
+                          {mySubmission.fileName}
+                        </button>
                       </div>
 
                       {mySubmission.supervisorFeedback?.trim() ? (

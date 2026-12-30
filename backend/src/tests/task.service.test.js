@@ -347,3 +347,26 @@ test("should delete all task submissions and their uploaded files", async () => 
         await assert.rejects(() => unlink(filePath), { code: "ENOENT" });
     }
 });
+
+// The assigned member gets a notification; a self-assigned leader does not
+test("should notify the assigned member when a task is created", async () => {
+    const leader = await createUser("12345678911");
+    const member = await createUser("12345678912");
+    const team = await createTeam(leader, [member]);
+
+    const sent = [];
+    const notifyingService = createTaskService({
+        TaskModel: Task,
+        TeamModel: Team,
+        UserModel: User,
+        notificationService: async (data) => sent.push(data)
+    });
+
+    const task = await notifyingService.createTask(createTaskData(team._id, member._id), leader._id);
+    await notifyingService.createTask(createTaskData(team._id, leader._id), leader._id);
+
+    assert.equal(sent.length, 1);
+    assert.equal(String(sent[0].recipient), String(member._id));
+    assert.equal(sent[0].type, "task_assigned");
+    assert.equal(String(sent[0].relatedEntity.id), String(task._id));
+});

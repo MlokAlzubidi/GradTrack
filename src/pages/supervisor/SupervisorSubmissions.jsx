@@ -15,7 +15,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
-import { addNotification } from "../../utils/notifications";
+import { apiErrorMessage } from "../../services/teamApi";
+import {
+  downloadSubmission,
+  reviewSubmission,
+  syncSupervisorSubmissions,
+} from "../../services/taskApi";
 import { teamIsAssigned } from "../../utils/supervisorAssignments";
 import "./SupervisorSubmissions.css";
 
@@ -107,7 +112,7 @@ function getSubmissionRecords(tasks, teams) {
     );
 
     return task.submissions
-      .filter((submission) => submission?.fileData)
+      .filter((submission) => submission?.apiId)
       .map((submission, index) => ({
         taskId: task.id,
         taskTitle: task.title || "Untitled Task",
@@ -145,9 +150,20 @@ function SupervisorSubmissions() {
     [data.teams, supervisor?.id]
   );
 
-  function refreshData() {
+  // جلب التسليمات من الباكند، وبعدها بنقرأ النسخة المحفوظة.
+  async function refreshData() {
+    try {
+      await syncSupervisorSubmissions();
+      setGeneralError("");
+    } catch (error) {
+      setGeneralError(apiErrorMessage(error, "Could not load the submissions."));
+    }
     setData(loadPageData());
   }
+
+  useEffect(() => {
+    refreshData();
+  }, []);
 
   useEffect(() => {
     function handleStorage(event) {
@@ -260,7 +276,7 @@ function SupervisorSubmissions() {
   }
 
   // Save the review, then notify the student who submitted the file.
-  function handleReview(record, decision) {
+  async function handleReview(record, decision) {
     const submissionId = record.submissionId;
 
     const feedback = (
@@ -287,122 +303,34 @@ function SupervisorSubmissions() {
     setGeneralError("");
 
     try {
-      // Always read the latest data before saving.
-      const latestTasks = readArray(TASKS_KEY);
-
-      const taskIndex = latestTasks.findIndex(
-        (task) =>
-          String(task.id) === String(record.taskId) &&
-          String(task.teamId) === String(record.teamId)
+      const saved = await reviewSubmission(
+        record.submission.apiId || submissionId,
+        decision,
+        feedback
       );
 
-      if (taskIndex === -1) {
-        setGeneralError(
-          "The task could not be found in saved data. Refresh the page and try again."
-        );
-        return;
-      }
-
-      const latestTask = latestTasks[taskIndex];
-
-      const submissions = Array.isArray(
-        latestTask.submissions
-      )
-        ? latestTask.submissions
-        : [];
-
-      const submissionIndex = submissions.findIndex(
-        (submission) =>
-          record.submission.id
-            ? submission.id === record.submission.id
-            : String(submission.studentId) ===
-              String(record.submission.studentId)
+      // تحديث النسخة المحفوظة بنتيجة المراجعة (الباكند بيبعت إشعار للطالب).
+      const latestTasks = readArray(TASKS_KEY).map((task) =>
+        String(task.id) === String(record.taskId)
+          ? {
+              ...task,
+              status: decision === "Reviewed" ? task.status : "In Progress",
+              submissions: (task.submissions || []).map((submission) =>
+                submission.id === record.submission.id
+                  ? {
+                      ...submission,
+                      reviewStatus: decision,
+                      supervisorFeedback: saved?.feedback ?? feedback,
+                      reviewedAt: saved?.reviewedAt || new Date().toISOString(),
+                      reviewedBy: supervisor?.name || "Academic Supervisor",
+                    }
+                  : submission
+              ),
+            }
+          : task
       );
-
-      if (submissionIndex === -1) {
-        setGeneralError(
-          "This submission could not be found. Refresh the page and try again."
-        );
-        return;
-      }
-
-      const latestSubmission = submissions[submissionIndex];
-      const now = new Date().toISOString();
-
-      const updatedSubmission = {
-        ...latestSubmission,
-        reviewStatus: decision,
-        supervisorFeedback: feedback,
-        reviewedAt: now,
-        reviewedBy:
-          supervisor?.name || "Academic Supervisor",
-      };
-
-      const updatedSubmissions = [...submissions];
-
-      updatedSubmissions[submissionIndex] =
-        updatedSubmission;
-
-      const updatedTasks = [...latestTasks];
-
-      updatedTasks[taskIndex] = {
-        ...latestTask,
-        submissions: updatedSubmissions,
-      };
-
-      // Save review status and feedback first.
-      localStorage.setItem(
-        TASKS_KEY,
-        JSON.stringify(updatedTasks)
-      );
-
-      const supervisorName =
-        supervisor?.name || "Academic Supervisor";
-
-      const isReviewed = decision === "Reviewed";
-      let notificationSaved = false;
-
-      const recipientId = updatedSubmission.studentId;
-
-      // A notification is sent to the student who submitted the file.
-      if (
-        recipientId !== undefined &&
-        recipientId !== null &&
-        String(recipientId).trim() !== ""
-      ) {
-        try {
-          const notificationResult = addNotification({
-            id: `task-submission-review-${record.submissionId}-${decision}-${Date.now()}`,
-            recipientId,
-            type: "task",
-            title: isReviewed
-              ? "Task Submission Reviewed"
-              : "Revision Requested",
-            message: isReviewed
-              ? `${supervisorName} reviewed your submission for "${record.taskTitle}".${
-                  feedback
-                    ? ` Feedback: ${feedback}`
-                    : " No additional feedback was provided."
-                }`
-              : `${supervisorName} requested changes to your submission for "${record.taskTitle}". Feedback: ${feedback}`,
-            link: "/student/tasks",
-            relatedId:
-              updatedSubmission.id || record.submissionId,
-          });
-
-          // Some implementations return true/false; an undefined
-          // return is treated as success if no error was thrown.
-          notificationSaved = notificationResult !== false;
-        } catch {
-          notificationSaved = false;
-        }
-      }
-
-      // Update the supervisor interface using the saved data.
-      setData({
-        tasks: updatedTasks,
-        teams: readArray(TEAMS_KEY),
-      });
+      localStorage.setItem(TASKS_KEY, JSON.stringify(latestTasks));
+      setData(loadPageData());
 
       setExpandedId(null);
 
@@ -417,25 +345,24 @@ function SupervisorSubmissions() {
         [submissionId]: "",
       }));
 
-      const decisionMessage = isReviewed
-        ? `The submission from ${
-            updatedSubmission.studentName || "the student"
-          } has been marked as reviewed.`
-        : `A revision has been requested from ${
-            updatedSubmission.studentName || "the student"
-          }.`;
-
+      const studentName = record.submission.studentName || "the student";
       setSuccessMessage(
-        notificationSaved
-          ? `${decisionMessage} A notification was sent to the student.`
-          : `${decisionMessage} However, the notification could not be saved.`
+        decision === "Reviewed"
+          ? `The submission from ${studentName} has been marked as reviewed. A notification was sent to the student.`
+          : `A revision has been requested from ${studentName}. A notification was sent to the student.`
       );
-    } catch {
-      setGeneralError(
-        "Could not save this review in browser storage. Try again."
-      );
+    } catch (error) {
+      setGeneralError(apiErrorMessage(error, "Could not save this review. Try again."));
     } finally {
       setSavingId(null);
+    }
+  }
+
+  async function handleDownload(submission) {
+    try {
+      await downloadSubmission(submission.apiId, submission.fileName);
+    } catch (error) {
+      setGeneralError(apiErrorMessage(error, "Could not download the file."));
     }
   }
 
@@ -705,14 +632,14 @@ function SupervisorSubmissions() {
                       </div>
                     </div>
 
-                    <a
+                    <button
+                      type="button"
                       className="supervisor-submission-download"
-                      href={submission.fileData}
-                      download={submission.fileName || "submission"}
+                      onClick={() => handleDownload(submission)}
                     >
                       <Download size={16} />
                       <span>Download</span>
-                    </a>
+                    </button>
                   </div>
 
                   {submission.supervisorFeedback && (

@@ -1145,3 +1145,37 @@ html[data-theme="dark"] .supervisor-team-details-page .supervisor-team-details-h
 html[data-theme="dark"] .supervisor-team-details-page :is(table, thead, tbody, tr, th, td) { border-color: var(--gt-border); }
 html[data-theme="dark"] .supervisor-team-details-page :is(table, thead, tbody) { color: var(--gt-text-primary); background: var(--gt-surface); }
 html[data-theme="dark"] .supervisor-team-details-page tr:hover { background: var(--gt-surface-elevated); }
+
+/* رسائل نتيجة إدارة الأعضاء وحل الفريق */
+.supervisor-members-feedback {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #d5e3d4;
+  border-radius: 10px;
+  background: #edf4eb;
+  color: #294638;
+  font-size: 0.9rem;
+}
+
+.supervisor-members-feedback.success {
+  color: #355b43;
+  background: #e8eee5;
+}
+
+.supervisor-members-feedback.error {
+  color: #914b37;
+  background: #f8e9e2;
+  border-color: #f0d3c6;
+}
+
+html[data-theme="dark"] .supervisor-members-feedback.success {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+
+html[data-theme="dark"] .supervisor-members-feedback.error {
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
+}

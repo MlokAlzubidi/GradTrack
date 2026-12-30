@@ -14,16 +14,25 @@ import {
   X,
   UsersRound,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
 import {
   PROJECTS_STORAGE_KEY,
-  TEAMS_STORAGE_KEY,
   readStorageArray,
   sameId,
-  teamIsAssigned,
 } from "../../utils/supervisorAssignments";
+import {
+  apiErrorMessage,
+  fetchSupervisedTeams,
+  fetchTeam,
+  MAX_TEAM_MEMBERS,
+  supervisorAddMember,
+  supervisorChangeLeader,
+  supervisorDissolveTeam,
+  supervisorMoveMember,
+  supervisorRemoveMember,
+} from "../../services/teamApi";
 import "./SupervisorTeamDetails.css";
 
 function getStatusClass(status) {
@@ -47,67 +56,22 @@ function formatDate(value) {
 }
 
 function prepareTeamDetails(team, projects) {
-  const savedMembers = Array.isArray(team.members) ? team.members : [];
-  const members = savedMembers.map((member) => {
-    const savedId = member.universityId ?? member.id ?? "";
-    const universityId = savedId === "" ? "" : String(savedId);
-    const isLeader = sameId(universityId, team.leaderId) ||
-      String(member.role || "").toLowerCase() === "leader" ||
-      String(member.role || "").toLowerCase() === "team leader";
-
-    return {
-      ...member,
-      id: member.id || universityId,
-      universityId,
-      name: member.name || (isLeader ? team.leaderName : "Team member"),
-      role: isLeader ? "Team Leader" : "Member",
-    };
-  });
-
-  if (
-    team.leaderId &&
-    !members.some((member) => sameId(member.universityId, team.leaderId))
-  ) {
-    members.unshift({
-      id: team.leaderId,
-      universityId: team.leaderId,
-      name: team.leaderName || "Team leader unavailable",
-      role: "Team Leader",
-    });
-  }
-
-  (Array.isArray(team.memberIds) ? team.memberIds : []).forEach((memberId) => {
-    if (members.some((member) => sameId(member.universityId, memberId))) return;
-    const isLeader = sameId(memberId, team.leaderId);
-    members.push({
-      id: memberId,
-      universityId: String(memberId),
-      name: isLeader ? team.leaderName || "Team leader unavailable" : String(memberId),
-      role: isLeader ? "Team Leader" : "Member",
-    });
-  });
-
+  const members = team.members.map((member) => ({
+    ...member,
+    role: member.role === "leader" ? "Team Leader" : "Member",
+  }));
   const project = projects.find((item) => sameId(item.teamId, team.id));
-  const memberIds = new Set([
-    team.leaderId,
-    ...(Array.isArray(team.memberIds) ? team.memberIds : []),
-    ...members.map((member) => member.universityId),
-  ].filter(Boolean).map(String));
+  const status = String(team.status || "active");
 
   return {
     ...team,
-    projectTitle: project?.title || team.projectTitle || "Project not registered",
-    projectDescription:
-      project?.description || team.projectDescription || "Project description is not available.",
-    projectStatus: project?.status || team.projectStatus || "Not available",
-    leaderName:
-      team.leaderName ||
-      members.find((member) => member.role === "Team Leader")?.name ||
-      "Team leader unavailable",
+    projectTitle: project?.title || "Project not registered",
+    projectDescription: project?.description || "Project description is not available.",
+    projectStatus: project?.status || "Not available",
     members,
-    memberCount: memberIds.size,
-    capacity: team.capacity || 4,
-    status: team.status || "Active",
+    memberCount: members.length,
+    capacity: MAX_TEAM_MEMBERS,
+    status: status.charAt(0).toUpperCase() + status.slice(1),
   };
 }
 
@@ -139,8 +103,10 @@ function TeamDetailsUnavailable({ title, message }) {
   );
 }
 
-function ManageMembersDialog({ team, availableTeams, onClose }) {
+function ManageMembersDialog({ team, availableTeams, onClose, onTeamChanged }) {
   const [activeAction, setActiveAction] = useState("roster");
+  const [isSaving, setIsSaving] = useState(false);
+  const [feedback, setFeedback] = useState({ text: "", type: "info" });
   const [studentId, setStudentId] = useState("");
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [leaderId, setLeaderId] = useState(
@@ -161,6 +127,70 @@ function ManageMembersDialog({ team, availableTeams, onClose }) {
   const selectedMember = team.members.find(
     (member) => member.universityId === selectedMemberId
   );
+  const currentLeader = team.members.find((member) => member.role === "Team Leader");
+
+  // تنفيذ أي إجراء على الباكند وتحديث الصفحة بعده.
+  async function runAction(action, successText) {
+    setIsSaving(true);
+    setFeedback({ text: "", type: "info" });
+    try {
+      await action();
+      await onTeamChanged();
+      setFeedback({ text: successText, type: "success" });
+      return true;
+    } catch (error) {
+      setFeedback({ text: apiErrorMessage(error, "Could not update the team."), type: "error" });
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleAddStudent() {
+    const id = studentId.trim();
+    if (!/^\d{11}$/.test(id)) {
+      setFeedback({ text: "University ID must contain exactly 11 digits.", type: "error" });
+      return;
+    }
+    if (await runAction(() => supervisorAddMember(team.id, id), `Student ${id} was added to ${team.name}.`)) {
+      setStudentId("");
+    }
+  }
+
+  async function handleRemoveMember() {
+    if (!selectedMember) return;
+    const removed = await runAction(
+      () => supervisorRemoveMember(team.id, selectedMember.userId),
+      `${selectedMember.name} was removed from ${team.name}.`
+    );
+    setConfirmingRemoval(false);
+    if (removed) setSelectedMemberId("");
+  }
+
+  async function handleChangeLeader() {
+    const newLeader = team.members.find((member) => member.universityId === leaderId);
+    if (!newLeader || newLeader.userId === currentLeader?.userId) {
+      setFeedback({ text: "Choose a different member to become the team leader.", type: "error" });
+      return;
+    }
+    await runAction(
+      () => supervisorChangeLeader(team.id, newLeader.userId),
+      `${newLeader.name} is now the team leader.`
+    );
+  }
+
+  async function handleMoveStudent() {
+    if (!selectedMember || !destinationTeamId) return;
+    const destination = availableTeams.find((item) => item.id === destinationTeamId);
+    const moved = await runAction(
+      () => supervisorMoveMember(team.id, selectedMember.userId, destinationTeamId),
+      `${selectedMember.name} was moved to ${destination?.name || "the selected team"}.`
+    );
+    if (moved) {
+      setSelectedMemberId("");
+      setDestinationTeamId("");
+    }
+  }
 
   const actions = [
     { id: "roster", label: "Member list", icon: UsersRound },
@@ -219,6 +249,11 @@ function ManageMembersDialog({ team, availableTeams, onClose }) {
           </nav>
 
           <div className="supervisor-members-workspace">
+            {feedback.text && (
+              <p className={`supervisor-members-feedback ${feedback.type}`} role="status">
+                {feedback.text}
+              </p>
+            )}
             {activeAction === "roster" && (
               <div className="supervisor-members-roster-view">
                 <div className="supervisor-members-section-heading">
@@ -270,12 +305,13 @@ function ManageMembersDialog({ team, availableTeams, onClose }) {
                   <input
                     value={studentId}
                     onChange={(event) => setStudentId(event.target.value)}
-                    placeholder="e.g. 202400123"
+                    placeholder="e.g. 20230000002"
+                    inputMode="numeric"
                     autoComplete="off"
                   />
                 </label>
                 <div className="supervisor-members-form-footer">
-                  <button className="supervisor-members-primary" type="button" disabled>
+                  <button className="supervisor-members-primary" type="button" disabled={isSaving || !studentId.trim()} onClick={handleAddStudent}>
                     <Plus size={15} /> Add student
                   </button>
                 </div>
@@ -306,7 +342,7 @@ function ManageMembersDialog({ team, availableTeams, onClose }) {
                   <button
                     className="supervisor-members-danger"
                     type="button"
-                    disabled={!selectedMember}
+                    disabled={isSaving || !selectedMember || selectedMember.role === "Team Leader"}
                     onClick={() => setConfirmingRemoval(true)}
                   >
                     <UserMinus size={15} /> Remove member
@@ -335,7 +371,7 @@ function ManageMembersDialog({ team, availableTeams, onClose }) {
                   </select>
                 </label>
                 <div className="supervisor-members-form-footer">
-                  <button className="supervisor-members-primary" type="button" disabled>
+                  <button className="supervisor-members-primary" type="button" disabled={isSaving || leaderId === currentLeader?.universityId} onClick={handleChangeLeader}>
                     <Crown size={15} /> Update team leader
                   </button>
                 </div>
@@ -374,7 +410,7 @@ function ManageMembersDialog({ team, availableTeams, onClose }) {
                   </select>
                 </label>
                 <div className="supervisor-members-form-footer">
-                  <button className="supervisor-members-primary" type="button" disabled>
+                  <button className="supervisor-members-primary" type="button" disabled={isSaving || !selectedMember || !destinationTeamId} onClick={handleMoveStudent}>
                     <ArrowRightLeft size={15} /> Move student
                   </button>
                 </div>
@@ -388,10 +424,10 @@ function ManageMembersDialog({ team, availableTeams, onClose }) {
             <section className="supervisor-members-confirm" role="alertdialog" aria-modal="true" aria-labelledby="supervisor-members-confirm-title">
               <div className="supervisor-members-confirm-icon"><AlertCircle size={22} /></div>
               <h3 id="supervisor-members-confirm-title">Remove {selectedMember.name}?</h3>
-              <p>This student will be removed from {team.name} once member management is connected.</p>
+              <p>This student will be removed from {team.name}. Their account stays active.</p>
               <div className="supervisor-members-confirm-actions">
                 <button className="supervisor-members-secondary" type="button" onClick={() => setConfirmingRemoval(false)}>Cancel</button>
-                <button className="supervisor-members-danger" type="button" disabled>Confirm removal</button>
+                <button className="supervisor-members-danger" type="button" disabled={isSaving} onClick={handleRemoveMember}>Confirm removal</button>
               </div>
             </section>
           </div>
@@ -401,7 +437,22 @@ function ManageMembersDialog({ team, availableTeams, onClose }) {
   );
 }
 
-function DissolveTeamDialog({ team, onClose }) {
+function DissolveTeamDialog({ team, onClose, onDissolved }) {
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleDissolve() {
+    setIsSaving(true);
+    setError("");
+    try {
+      await supervisorDissolveTeam(team.id);
+      onDissolved();
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError, "Could not dissolve the team."));
+      setIsSaving(false);
+    }
+  }
+
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.key === "Escape") onClose();
@@ -453,6 +504,7 @@ function DissolveTeamDialog({ team, onClose }) {
             <li>Project status becomes <strong>"Pending Supervisor Review"</strong>.</li>
             <li>The dissolved team cannot accept new members.</li>
           </ul>
+          {error && <p className="supervisor-members-feedback error" role="alert">{error}</p>}
         </div>
 
         <footer className="supervisor-dissolve-dialog-footer">
@@ -462,9 +514,10 @@ function DissolveTeamDialog({ team, onClose }) {
           <button
             className="supervisor-dissolve-confirm-button"
             type="button"
-            onClick={onClose}
+            onClick={handleDissolve}
+            disabled={isSaving}
           >
-            Dissolve Team
+            {isSaving ? "Dissolving..." : "Dissolve Team"}
           </button>
         </footer>
       </section>
@@ -475,24 +528,45 @@ function DissolveTeamDialog({ team, onClose }) {
 function SupervisorTeamDetails() {
   const [isManagingMembers, setIsManagingMembers] = useState(false);
   const [isConfirmingDissolve, setIsConfirmingDissolve] = useState(false);
+  const [rawTeam, setRawTeam] = useState(null);
+  const [supervisedTeams, setSupervisedTeams] = useState([]);
+  const [loadState, setLoadState] = useState({ isLoading: true, status: 0, message: "" });
   const { teamId } = useParams();
+  const navigate = useNavigate();
   const supervisor = getSupervisorSession();
-  // بنقرأ الفريق ومشروعه المحفوظين حسب الـ ID عشان التفاصيل تطابق بيانات الطالب.
-  const savedTeams = readStorageArray(TEAMS_STORAGE_KEY);
   const savedProjects = readStorageArray(PROJECTS_STORAGE_KEY);
-  const savedTeam = savedTeams.find((item) => sameId(item.id, teamId));
-  const team = savedTeam ? prepareTeamDetails(savedTeam, savedProjects) : null;
 
-  if (!team) {
+  // بنجيب الفريق من الباكند، والباكند بيتأكد إنه المشرف مسؤول عنه.
+  const loadTeam = useCallback(async () => {
+    try {
+      const [team, teams] = await Promise.all([fetchTeam(teamId), fetchSupervisedTeams()]);
+      setRawTeam(team);
+      setSupervisedTeams(teams);
+      setLoadState({ isLoading: false, status: 200, message: "" });
+    } catch (error) {
+      setRawTeam(null);
+      setLoadState({
+        isLoading: false,
+        status: error.response?.status || 0,
+        message: apiErrorMessage(error, "Could not load the team."),
+      });
+    }
+  }, [teamId]);
+
+  useEffect(() => {
+    loadTeam();
+  }, [loadTeam]);
+
+  if (loadState.isLoading) {
     return (
       <TeamDetailsUnavailable
-        title="Team not found"
-        message="The requested team could not be found."
+        title="Loading team"
+        message="Please wait while the team details load."
       />
     );
   }
 
-  if (!teamIsAssigned(team, supervisor?.id)) {
+  if (loadState.status === 403) {
     return (
       <TeamDetailsUnavailable
         title="Access denied"
@@ -501,12 +575,24 @@ function SupervisorTeamDetails() {
     );
   }
 
+  if (!rawTeam || rawTeam.status !== "active") {
+    return (
+      <TeamDetailsUnavailable
+        title="Team not found"
+        message={loadState.status && loadState.status !== 404 && loadState.status !== 400
+          ? loadState.message
+          : "The requested team could not be found."}
+      />
+    );
+  }
+
+  const team = prepareTeamDetails(rawTeam, savedProjects);
   const assignedSupervisor = sameId(supervisor?.id, team.supervisorId)
     ? { ...supervisor, name: supervisor.name || supervisor.fullName }
-    : null;
-  const availableTeams = savedTeams
-    .filter((item) => teamIsAssigned(item, supervisor?.id))
-    .map((item) => prepareTeamDetails(item, savedProjects));
+    : team.supervisorName
+      ? { name: team.supervisorName }
+      : null;
+  const availableTeams = supervisedTeams.map((item) => prepareTeamDetails(item, savedProjects));
 
   return (
     <div className="supervisor-team-details-page">
@@ -659,6 +745,7 @@ function SupervisorTeamDetails() {
           team={team}
           availableTeams={availableTeams}
           onClose={() => setIsManagingMembers(false)}
+          onTeamChanged={loadTeam}
         />
       )}
 
@@ -726,6 +813,7 @@ function SupervisorTeamDetails() {
         <DissolveTeamDialog
           team={team}
           onClose={() => setIsConfirmingDissolve(false)}
+          onDissolved={() => navigate("/supervisor/teams")}
         />
       )}
     </div>

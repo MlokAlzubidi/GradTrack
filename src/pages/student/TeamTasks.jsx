@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
+import { apiErrorMessage } from "../../services/teamApi";
+import { downloadSubmission, syncStudentTasks } from "../../services/taskApi";
 import "./TeamTasks.css";
 
 const TASKS_STORAGE_KEY = "gradtrack-team-tasks";
@@ -147,8 +149,32 @@ function TeamTasks() {
       : "member"
     : student?.teamStatus || "no-team";
 
-  const [allTasks] = useState(loadTasks);
+  const [allTasks, setAllTasks] = useState(loadTasks);
   const [filter, setFilter] = useState("All");
+  const [loadError, setLoadError] = useState("");
+
+  // تحديث المهام من الباكند، وبعدها بنقرأ النسخة المحفوظة.
+  useEffect(() => {
+    let active = true;
+    syncStudentTasks()
+      .then(() => {
+        if (active) setAllTasks(loadTasks());
+      })
+      .catch((error) => {
+        if (active) setLoadError(apiErrorMessage(error, "Could not refresh the team tasks."));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleDownload(submission) {
+    try {
+      await downloadSubmission(submission.apiId, submission.fileName);
+    } catch (error) {
+      setLoadError(apiErrorMessage(error, "Could not download the file."));
+    }
+  }
 
   // عرض المهام التابعة للفريق الحالي فقط.
   const tasks = currentTeam
@@ -225,6 +251,10 @@ function TeamTasks() {
             deliverables shared by your team.
           </p>
         </header>
+
+        {loadError && (
+          <p className="team-task-no-submission" role="alert">{loadError}</p>
+        )}
 
         <section className="team-tasks-summary">
           <article className="team-tasks-summary-card">
@@ -389,16 +419,14 @@ function TeamTasks() {
                               </span>
                             </div>
 
-                            {submission.fileData && (
-                              <a
+                            {submission.apiId && (
+                              <button
+                                type="button"
                                 className="team-task-file-link"
-                                href={submission.fileData}
-                                download={submission.fileName}
-                                target="_blank"
-                                rel="noreferrer"
+                                onClick={() => handleDownload(submission)}
                               >
                                 Download
-                              </a>
+                              </button>
                             )}
                           </div>
                         ))

@@ -1,25 +1,12 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
+import { apiErrorMessage } from "../../services/teamApi";
+import { createTask, deleteTask, syncStudentTasks, updateTask } from "../../services/taskApi";
 import "./ManageTasks.css";
 
-const TASKS_STORAGE_KEY = "gradtrack-team-tasks";
-const TEAMS_STORAGE_KEY = "gradtrack-teams";
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
-const NOTIFICATIONS_STORAGE_KEY = "gradtrack-notifications";
-
-// قراءة البيانات المحفوظة بأمان.
-function readLocalArray(key) {
-  try {
-    const savedValue = localStorage.getItem(key);
-    const parsedValue = savedValue ? JSON.parse(savedValue) : [];
-
-    return Array.isArray(parsedValue) ? parsedValue : [];
-  } catch {
-    return [];
-  }
-}
 
 // قراءة الحساب الحالي من التبويب الحالي فقط.
 function getCurrentStudent() {
@@ -34,176 +21,33 @@ function getCurrentStudent() {
   }
 }
 
-// تحديد فريق الطالب من بيانات الفريق المحفوظة.
-function getCurrentTeam(student) {
-  if (!student?.universityId) return null;
-
-  const teams = readLocalArray(TEAMS_STORAGE_KEY);
-
-  return (
-    teams.find((team) => team.id === student.teamId) ||
-    teams.find((team) => {
-      const memberIds = [
-        team.leaderId,
-        ...(Array.isArray(team.memberIds) ? team.memberIds : []),
-        ...(Array.isArray(team.members)
-          ? team.members.map(
-              (member) => member.universityId || member.id
-            )
-          : []),
-      ].filter(Boolean);
-
-      return memberIds.some(
-        (id) => String(id) === String(student.universityId)
-      );
-    }) ||
-    null
-  );
-}
-
-// تجهيز أعضاء الفريق الفعليين بدل استخدام أسماء ثابتة للتجربة.
+// تجهيز أعضاء الفريق الفعليين من الباكند.
 function getTeamMembers(team, currentStudent) {
   if (!team) return [];
 
-  const membersById = new Map();
-
-  const storedMembers = Array.isArray(team.members)
-    ? team.members
-    : [];
-
-  storedMembers.forEach((member) => {
-    const id = member.universityId || member.id;
-
-    if (!id) return;
-
-    membersById.set(id, {
-      id,
-      name:
-        member.name ||
-        (id === team.leaderId
-          ? team.leaderName
-          : "Team Member"),
-    });
-  });
-
-  const memberIds = Array.isArray(team.memberIds)
-    ? team.memberIds
-    : [];
-
-  memberIds.forEach((id) => {
-    if (!id || membersById.has(id)) return;
-
-    membersById.set(id, {
-      id,
-      name:
-        id === currentStudent?.universityId
-          ? currentStudent.name || "Team Member"
-          : id === team.leaderId
-            ? team.leaderName || "Team Leader"
-            : "Team Member",
-    });
-  });
-
-  // التأكد من ظهور القائد حتى لو لم يكن داخل قائمة الأعضاء.
-  if (team.leaderId && !membersById.has(team.leaderId)) {
-    membersById.set(team.leaderId, {
-      id: team.leaderId,
-      name:
-        team.leaderId === currentStudent?.universityId
-          ? currentStudent.name ||
-            team.leaderName ||
-            "Team Leader"
-          : team.leaderName || "Team Leader",
-    });
-  }
-
-  return [...membersById.values()].map((member) => ({
-    ...member,
+  return team.members.map((member) => ({
+    id: member.universityId,
+    userId: member.userId,
     name:
-      String(member.id) ===
-        String(currentStudent?.universityId) &&
-      String(member.id) === String(team.leaderId)
+      member.universityId === String(currentStudent?.universityId) &&
+      member.universityId === String(team.leaderId)
         ? `${member.name} (You — Team Leader)`
         : member.name,
   }));
 }
 
-// قراءة المهام المشتركة دون حذف بيانات محفوظة.
-function loadAllTasks() {
-  return readLocalArray(TASKS_STORAGE_KEY);
-}
-
-// حفظ جميع المهام حتى لا تتأثر مهام الفرق الأخرى.
-function saveAllTasks(tasks) {
-  try {
-    localStorage.setItem(
-      TASKS_STORAGE_KEY,
-      JSON.stringify(tasks)
-    );
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-// إرسال إشعار إلى الطالب عند إسناد مهمة جديدة إليه.
-function getTaskCreationFields(existingTask) {
-  if (existingTask?.createdAt) {
-    return { id: existingTask.id, createdAt: existingTask.createdAt };
-  }
-
-  const createdAt = new Date();
-  return {
-    id: existingTask ? existingTask.id : createdAt.getTime(),
-    createdAt: createdAt.toISOString(),
-  };
-}
-
-function createTaskAssignmentNotification({
-  recipientId,
-  leaderName,
-  task,
-  teamId,
-}) {
-  try {
-    // قراءة الإشعارات السابقة حتى لا نفقد إشعارات المستخدمين الآخرين.
-    const notifications = readLocalArray(
-      NOTIFICATIONS_STORAGE_KEY
-    );
-
-    const notification = {
-      id: `task-${teamId}-${task.id}-${recipientId}-${Date.now()}`,
-      recipientId: String(recipientId),
-      type: "task",
-      title: "New task assigned to you",
-      message: `${leaderName} assigned "${task.title}" to you. Due date: ${task.dueDate}.`,
-      createdAt: new Date().toISOString(),
-      isRead: false,
-      link: "/student/tasks",
-      teamId,
-      taskId: task.id,
-    };
-
-    // حفظ الإشعار مع بقية إشعارات النظام.
-    localStorage.setItem(
-      NOTIFICATIONS_STORAGE_KEY,
-      JSON.stringify([...notifications, notification])
-    );
-
-    // إعلام المكونات التي تتابع عداد الإشعارات بالتحديث.
-    window.dispatchEvent(
-      new Event("gradtrack-notifications-updated")
-    );
-
-    return true;
-  } catch {
-    return false;
-  }
+function todayInput() {
+  const now = new Date();
+  const pad = (number) => String(number).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 function ManageTasks() {
   const currentStudent = getCurrentStudent();
-  const currentTeam = getCurrentTeam(currentStudent);
+  const [currentTeam, setCurrentTeam] = useState(null);
+  const [tasks, setTasks] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
 
   const currentStudentId = currentStudent?.universityId || "";
 
@@ -218,29 +62,40 @@ function ManageTasks() {
     currentStudent
   );
 
-  // تحميل المهام المحفوظة دون إنشاء مهام افتراضية.
-  const [allTasks, setAllTasks] = useState(() =>
-    loadAllTasks()
-  );
-
-  // عرض مهام الفريق الحالي فقط.
-  const tasks = currentTeam
-    ? allTasks.filter(
-        (task) => task?.teamId === currentTeam.id
-      )
-    : [];
-
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const [dueDate, setDueDate] = useState("");
-  const [requiresSupervisorReview, setRequiresSupervisorReview] =
-    useState(false);
   const [message, setMessage] = useState("");
   const [editingTaskId, setEditingTaskId] = useState(null);
 
+  // تحميل الفريق ومهامه من الباكند.
+  const refreshTasks = useCallback(async () => {
+    try {
+      const result = await syncStudentTasks();
+      setCurrentTeam(result.team);
+      setTasks(result.tasks);
+    } catch (error) {
+      setMessage(apiErrorMessage(error, "Could not load the team tasks."));
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshTasks();
+  }, [refreshTasks]);
+
+  function resetForm() {
+    setEditingTaskId(null);
+    setTitle("");
+    setDescription("");
+    setAssigneeId("");
+    setDueDate("");
+  }
+
   // إنشاء مهمة جديدة أو تعديل مهمة موجودة.
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setMessage("");
 
@@ -261,6 +116,16 @@ function ManageTasks() {
       return;
     }
 
+    if (title.trim().length < 3) {
+      setMessage("Task title must be at least 3 characters.");
+      return;
+    }
+
+    if (dueDate < todayInput()) {
+      setMessage("Due date must be today or later.");
+      return;
+    }
+
     // التأكد من أن الشخص المختار عضو حالي في الفريق.
     const assignee = teamMembers.find(
       (member) => String(member.id) === String(assigneeId)
@@ -273,104 +138,38 @@ function ManageTasks() {
       return;
     }
 
-    const existingTask =
-      editingTaskId !== null
-        ? allTasks.find(
-            (task) =>
-              task.id === editingTaskId &&
-              task.teamId === currentTeam.id
-          )
-        : null;
+    const isEditing = editingTaskId !== null;
+    setIsSaving(true);
 
-    if (editingTaskId !== null && !existingTask) {
+    try {
+      if (isEditing) {
+        await updateTask(editingTaskId, {
+          title: title.trim(),
+          description: description.trim(),
+          dueDate,
+        });
+      } else {
+        await createTask({
+          title: title.trim(),
+          description: description.trim(),
+          teamId: currentTeam.id,
+          assigneeUserId: assignee.userId,
+          dueDate,
+        });
+      }
+
+      resetForm();
+      await refreshTasks();
       setMessage(
-        "This task could not be found in your team."
+        isEditing
+          ? "Task updated successfully."
+          : "Task created and saved for your team."
       );
-      return;
+    } catch (error) {
+      setMessage(apiErrorMessage(error, "Could not save the task. Please try again."));
+    } finally {
+      setIsSaving(false);
     }
-
-    const isEditing = Boolean(existingTask);
-    const taskCreationFields = getTaskCreationFields(existingTask);
-
-    const updatedTask = {
-      ...(existingTask || {}),
-      id: taskCreationFields.id,
-      teamId: currentTeam.id,
-      title: title.trim(),
-      description: description.trim(),
-      assigneeId,
-      assigneeName: assignee.name,
-      dueDate,
-      status: existingTask?.status || "To Do",
-      createdBy: existingTask?.createdBy || currentStudentId,
-      createdAt: taskCreationFields.createdAt,
-
-      // المحافظة على بيانات التسليم عند تعديل المهمة.
-      submissions: Array.isArray(existingTask?.submissions)
-        ? existingTask.submissions
-        : [],
-
-      submittedFile: existingTask?.submittedFile || "",
-
-      requiresSubmission:
-        existingTask?.requiresSubmission ?? true,
-      // The leader can enable or disable supervisor review while editing a task.
-      requiresSupervisorReview,
-    };
-
-    const updatedAllTasks = isEditing
-      ? allTasks.map((task) =>
-          task.id === existingTask.id &&
-          task.teamId === currentTeam.id
-            ? updatedTask
-            : task
-        )
-      : [...allTasks, updatedTask];
-
-    if (!saveAllTasks(updatedAllTasks)) {
-      setMessage(
-        "Could not save the task. Browser storage may be full."
-      );
-      return;
-    }
-
-    setAllTasks(updatedAllTasks);
-    // نرسل إشعارًا عند إنشاء مهمة أو تغيير الشخص المكلّف بها.
-// لا نرسل إشعارًا إذا كان القائد قد أسند المهمة لنفسه.
-const assigneeChanged =
-  !isEditing ||
-  String(existingTask?.assigneeId ?? "") !==
-    String(assigneeId);
-
-const shouldNotifyAssignee =
-  assigneeChanged &&
-  String(assigneeId) !== String(currentStudentId);
-
-let notificationSaved = true;
-
-if (shouldNotifyAssignee) {
-  notificationSaved = createTaskAssignmentNotification({
-    recipientId: assigneeId,
-    leaderName: currentStudent?.name || "Your Team Leader",
-    task: updatedTask,
-    teamId: currentTeam.id,
-  });
-}
-
-    setTitle("");
-    setDescription("");
-    setAssigneeId("");
-    setDueDate("");
-    setRequiresSupervisorReview(false);
-    setEditingTaskId(null);
-
-    setMessage(
-  shouldNotifyAssignee && !notificationSaved
-    ? "Task saved, but the notification could not be saved."
-    : isEditing
-      ? "Task updated successfully."
-      : "Task created and saved for your team."
-);
   }
 
   // تعبئة النموذج ببيانات المهمة المطلوب تعديلها.
@@ -385,9 +184,6 @@ if (shouldNotifyAssignee) {
     setDescription(task.description || "");
     setAssigneeId(String(task.assigneeId || ""));
     setDueDate(task.dueDate || "");
-    setRequiresSupervisorReview(
-      task.requiresSupervisorReview === true
-    );
     setMessage("");
 
     document
@@ -398,8 +194,8 @@ if (shouldNotifyAssignee) {
       });
   }
 
-  // حذف المهمة بعد تأكيد القائد، مع الحفاظ على مهام الفرق الأخرى.
-  function handleRemoveTask(task) {
+  // حذف المهمة بعد تأكيد القائد.
+  async function handleRemoveTask(task) {
     setMessage("");
 
     if (
@@ -417,50 +213,25 @@ if (shouldNotifyAssignee) {
 
     if (!confirmed) return;
 
-    const updatedAllTasks = allTasks.filter(
-      (item) =>
-        !(
-          item.id === task.id &&
-          item.teamId === currentTeam.id
-        )
-    );
+    setIsSaving(true);
+    try {
+      await deleteTask(task.id);
 
-    if (updatedAllTasks.length === allTasks.length) {
-      setMessage("This task could not be found.");
-      return;
+      // إذا كانت المهمة قيد التعديل، إعادة النموذج لوضع الإنشاء.
+      if (editingTaskId === task.id) resetForm();
+
+      await refreshTasks();
+      setMessage(`"${task.title}" was removed successfully.`);
+    } catch (error) {
+      setMessage(apiErrorMessage(error, "Could not remove the task. Please try again."));
+    } finally {
+      setIsSaving(false);
     }
-
-    if (!saveAllTasks(updatedAllTasks)) {
-      setMessage(
-        "Could not remove the task. Please try again."
-      );
-      return;
-    }
-
-    // تحديث قائمة المهام بعد نجاح الحذف.
-    setAllTasks(updatedAllTasks);
-
-    // إذا كانت المهمة قيد التعديل، إعادة النموذج لوضع الإنشاء.
-    if (editingTaskId === task.id) {
-      setEditingTaskId(null);
-      setTitle("");
-      setDescription("");
-      setAssigneeId("");
-      setDueDate("");
-      setRequiresSupervisorReview(false);
-    }
-
-    setMessage(`"${task.title}" was removed successfully.`);
   }
 
   // إلغاء التعديل وإعادة النموذج إلى وضع الإنشاء.
   function handleCancelEdit() {
-    setEditingTaskId(null);
-    setTitle("");
-    setDescription("");
-    setAssigneeId("");
-    setDueDate("");
-    setRequiresSupervisorReview(false);
+    resetForm();
     setMessage("");
   }
 
@@ -501,9 +272,14 @@ if (shouldNotifyAssignee) {
           </p>
         </header>
 
-        {!currentTeam ? (
+        {isLoading ? (
+          <section className="manage-tasks-form-card">
+            <p>Loading team tasks...</p>
+          </section>
+        ) : !currentTeam ? (
           <section className="manage-tasks-form-card">
             <h2>No Team Found</h2>
+            {message && <p className="manage-tasks-message" role="status">{message}</p>}
 
             <p>
               Create or join a team before managing its tasks.
@@ -555,7 +331,7 @@ if (shouldNotifyAssignee) {
                       setTitle(event.target.value)
                     }
                     placeholder="e.g. Prepare project documentation"
-                    maxLength={120}
+                    maxLength={100}
                     required
                   />
                 </div>
@@ -592,6 +368,7 @@ if (shouldNotifyAssignee) {
                       onChange={(event) =>
                         setAssigneeId(event.target.value)
                       }
+                      disabled={editingTaskId !== null}
                       required
                     >
                       <option value="">
@@ -622,37 +399,17 @@ if (shouldNotifyAssignee) {
                       onChange={(event) =>
                         setDueDate(event.target.value)
                       }
+                      min={todayInput()}
                       required
                     />
                   </div>
-                </div>
-
-                <div className="manage-tasks-review-option">
-                  <label htmlFor="requiresSupervisorReview">
-                    <input
-                      id="requiresSupervisorReview"
-                      name="requiresSupervisorReview"
-                      type="checkbox"
-                      checked={requiresSupervisorReview}
-                      onChange={(event) =>
-                        setRequiresSupervisorReview(
-                          event.target.checked
-                        )
-                      }
-                    />
-                    <span>
-                      <strong>Requires supervisor review</strong>
-                      <small>
-                        Only submissions for this task will appear in the supervisor review inbox.
-                      </small>
-                    </span>
-                  </label>
                 </div>
 
                 <div className="manage-tasks-form-actions">
                   <button
                     type="submit"
                     className="manage-tasks-submit"
+                    disabled={isSaving}
                   >
                     {editingTaskId !== null
                       ? "Save Changes"
@@ -752,6 +509,7 @@ if (shouldNotifyAssignee) {
                           type="button"
                           className="manage-task-delete"
                           onClick={() => handleRemoveTask(task)}
+                          disabled={isSaving}
                         >
                           <Trash2 size={15} />
                           Remove Task
