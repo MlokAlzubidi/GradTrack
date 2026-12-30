@@ -1,4 +1,4 @@
-.profile-page {
+﻿.profile-page {
   --profile-bg: #f5f3eb;
   --profile-surface: #fffefa;
   --profile-forest: #294638;
@@ -694,4 +694,88 @@
   .profile-team-actions a {
     width: 100%;
   }
+}
+
+html[data-theme="dark"] .profile-page {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-page-background);
+  --profile-bg: var(--gt-page-background);
+  --profile-surface: var(--gt-surface);
+  --profile-forest: var(--gt-text-primary);
+  --profile-green: var(--gt-forest);
+  --profile-sage: var(--gt-green-muted);
+  --profile-border: var(--gt-border);
+  --profile-muted: var(--gt-text-secondary);
+}
+html[data-theme="dark"] .profile-page :is(h1, h2, h3, h4, strong, label) { color: var(--gt-text-primary); }
+html[data-theme="dark"] .profile-page :is(p, small, time, .muted, [class*="eyebrow"], [class*="kicker"], [class*="description"], [class*="meta"]) { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .profile-page :is(a, a:visited) { color: var(--gt-forest); }
+html[data-theme="dark"] .profile-page :is(input, textarea, select) { color: var(--gt-text-primary); background-color: var(--gt-surface-elevated); border-color: var(--gt-border); }
+html[data-theme="dark"] .profile-page :is(input, textarea, select)::placeholder { color: var(--gt-text-secondary); opacity: .85; }
+html[data-theme="dark"] .profile-page :is(input, textarea, select):focus { border-color: var(--gt-forest); outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .profile-page :is(button, [role="button"]) { border-color: var(--gt-border); }
+html[data-theme="dark"] .profile-page :is(button, a, input, textarea, select):focus-visible { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .profile-page :is(button, input, textarea, select):disabled { opacity: .58; }
+html[data-theme="dark"] .profile-page :is([class*="status"][class*="success"], [class*="badge"][class*="success"], [class*="pill"][class*="success"], [class*="status"][class*="approved"], [class*="badge"][class*="approved"], [class*="pill"][class*="approved"], [class*="status"][class*="completed"], [class*="badge"][class*="completed"], [class*="pill"][class*="completed"], [class*="status"][class*="reviewed"], [class*="badge"][class*="reviewed"], [class*="pill"][class*="reviewed"]) { color: var(--gt-success-text); background-color: var(--gt-success-surface); border-color: var(--gt-success-border); }
+html[data-theme="dark"] .profile-page :is([class*="status"][class*="warning"], [class*="badge"][class*="warning"], [class*="pill"][class*="warning"], [class*="status"][class*="requested"], [class*="badge"][class*="requested"], [class*="pill"][class*="requested"], [class*="status"][class*="pending"], [class*="badge"][class*="pending"], [class*="pill"][class*="pending"]) { color: var(--gt-warning-text); background-color: var(--gt-warning-surface); border-color: var(--gt-warning-border); }
+html[data-theme="dark"] .profile-page :is([class*="status"][class*="error"], [class*="badge"][class*="error"], [class*="pill"][class*="error"], [class*="status"][class*="danger"], [class*="badge"][class*="danger"], [class*="pill"][class*="danger"], [class*="status"][class*="decline"], [class*="badge"][class*="decline"], [class*="pill"][class*="decline"]) { color: var(--gt-error-text); background-color: var(--gt-error-surface); border-color: var(--gt-error-border); }
+html[data-theme="dark"] .profile-page :is([class*="info-status"], [class*="status"][class*="in-progress"], [class*="badge"][class*="in-progress"], [class*="pill"][class*="in-progress"], [class*="status"][class*="to-do"], [class*="badge"][class*="to-do"], [class*="pill"][class*="to-do"]) { color: var(--gt-info-text); background-color: var(--gt-info-surface); border-color: var(--gt-info-border); }
+html[data-theme="dark"] .profile-page :is(button, a):hover { filter: brightness(1.12); }
+html[data-theme="dark"] .profile-page :is(button, a):disabled { filter: none; }
+
+html[data-theme="dark"] .profile-page button { color: var(--gt-text-primary); background: var(--gt-surface-elevated); }
+html[data-theme="dark"] .profile-page :is(button, a)[class*="primary"],
+html[data-theme="dark"] .profile-page :is(button, a)[class*="submit"],
+html[data-theme="dark"] .profile-page :is(button, a)[class*="accept"] { color: var(--gt-page-background); background: var(--gt-forest); border-color: var(--gt-forest); }
+html[data-theme="dark"] .profile-page select option { color: var(--gt-text-primary); background: var(--gt-surface); }
+html[data-theme="dark"] .profile-page :is(.profile-hero-card, .profile-info-card, .profile-team-card, .profile-empty-card) {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .profile-page .profile-edit-form {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: none;
+}
+html[data-theme="dark"] .profile-page :is(.profile-header-icon, .profile-section-icon, .profile-info-icon, .profile-team-icon, .profile-no-team-icon, .profile-empty-icon) {
+  color: var(--gt-forest);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .profile-page .profile-avatar {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .profile-page .profile-avatar-status {
+  background: var(--gt-success-text);
+  border-color: var(--gt-surface);
+}
+html[data-theme="dark"] .profile-page :is(.profile-role-badge, .profile-role-badge.no-team) {
+  color: var(--gt-info-text);
+  background: var(--gt-info-surface);
+  border-color: var(--gt-info-border);
+}
+html[data-theme="dark"] .profile-page :is(.profile-edit-button, .profile-save-button, .profile-primary-link) {
+  color: var(--gt-page-background);
+  background: var(--gt-forest);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .profile-page :is(.profile-secondary-link, .profile-cancel-button) {
+  color: var(--gt-forest);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .profile-page .profile-feedback.success {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .profile-page .profile-feedback.error {
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
 }

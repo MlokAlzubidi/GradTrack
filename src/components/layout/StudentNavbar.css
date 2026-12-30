@@ -1512,3 +1512,119 @@
     animation: none !important;
   }
 }
+
+/* Dark theme colors; layout and motion stay defined by the existing rules. */
+html[data-theme="dark"] .student-layout {
+  background: var(--gt-page-background);
+  color: var(--gt-text-primary);
+}
+
+html[data-theme="dark"] .student-sidebar {
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  border-bottom-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] .student-sidebar::before {
+  background: linear-gradient(180deg, rgba(220, 235, 218, 0.035), transparent 60%);
+}
+
+html[data-theme="dark"] .student-sidebar-brand,
+html[data-theme="dark"] .student-sidebar-brand-text,
+html[data-theme="dark"] .student-sidebar-brand-text > span {
+  color: var(--gt-text-primary);
+}
+
+html[data-theme="dark"] .student-sidebar-link,
+html[data-theme="dark"] .student-sidebar-group summary {
+  color: var(--gt-text-secondary);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .student-sidebar-link:hover,
+html[data-theme="dark"] .student-sidebar-group summary:hover,
+html[data-theme="dark"] .student-sidebar-navigation > .student-sidebar-link:hover,
+html[data-theme="dark"] .student-sidebar-group-links .student-sidebar-link:hover {
+  color: var(--gt-text-primary) !important;
+  background: var(--gt-surface-elevated) !important;
+  border-color: var(--gt-border) !important;
+  box-shadow: var(--gt-shadow) !important;
+}
+
+html[data-theme="dark"] .student-sidebar-link.active,
+html[data-theme="dark"] .student-sidebar-group[open] > summary,
+html[data-theme="dark"] .student-sidebar-group-links .student-sidebar-link.active {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] .student-sidebar-group summary::after {
+  color: var(--gt-green-muted);
+}
+
+html[data-theme="dark"] .student-sidebar-group-links {
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow-elevated);
+}
+
+@media (max-width: 760px) {
+  html[data-theme="dark"] .student-sidebar > .student-sidebar-navigation.mobile-open {
+      background: var(--gt-surface-elevated);
+      border-color: var(--gt-border);
+      box-shadow: var(--gt-shadow-elevated);
+  }
+}
+
+html[data-theme="dark"] .student-sidebar-group-links .student-sidebar-link {
+  color: var(--gt-text-secondary);
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme="dark"] .student-nav-icon,
+html[data-theme="dark"] .student-mobile-menu-toggle {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] .student-sidebar-bottom .student-nav-icon:hover:not(:disabled),
+html[data-theme="dark"] .student-mobile-menu-toggle:hover {
+  color: var(--gt-text-primary) !important;
+  background: var(--gt-surface) !important;
+  border-color: var(--gt-forest) !important;
+  box-shadow: var(--gt-shadow) !important;
+}
+
+html[data-theme="dark"] .student-notification-orb {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] .student-notification-orb.has-unread,
+html[data-theme="dark"] .student-notification-orb.has-unread:hover {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface) !important;
+  border-color: var(--gt-success-border);
+}
+
+html[data-theme="dark"] .student-notification-badge {
+  border-color: var(--gt-surface);
+}
+
+html[data-theme="dark"] .student-sidebar a:focus-visible,
+html[data-theme="dark"] .student-sidebar summary:focus-visible,
+html[data-theme="dark"] .student-nav-icon:focus-visible,
+html[data-theme="dark"] .student-mobile-menu-toggle:focus-visible {
+  outline-color: var(--gt-forest);
+  box-shadow: var(--gt-focus-ring);
+}

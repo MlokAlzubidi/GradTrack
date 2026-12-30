@@ -19,7 +19,7 @@ const teamSchema = new mongoose.Schema(
             required: true
         },
 
-        // The supervisor responsible for reviewing this team's submissions.
+        // Set by Projects & Proposals when the supervisor accepts the team's request.
         supervisor: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",

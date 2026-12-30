@@ -2,6 +2,66 @@
   box-sizing: border-box;
 }
 
+:root {
+  --gt-page-background: #f7f6ef;
+  --gt-page-background-soft: #f5f3eb;
+  --gt-loading-accent: #426b50;
+  --gt-surface: #fffefa;
+  --gt-surface-elevated: rgba(255, 255, 251, 0.97);
+  --gt-text-primary: #2d4032;
+  --gt-text-secondary: #788277;
+  --gt-forest: #315c45;
+  --gt-forest-deep: #244633;
+  --gt-green-muted: #78927b;
+  --gt-border: #e2e7dc;
+  --gt-shadow: 0 8px 28px rgba(38, 61, 41, 0.055);
+  --gt-shadow-elevated: 0 18px 45px rgba(36, 70, 51, 0.13);
+  --gt-focus-ring: 0 0 0 3px #527760;
+  --gt-overlay: rgba(30, 43, 33, 0.5);
+  --gt-success-text: #276544;
+  --gt-success-surface: #e3f3e9;
+  --gt-success-border: #d1e9d9;
+  --gt-warning-text: #8a6a2e;
+  --gt-warning-surface: #faf2df;
+  --gt-warning-border: #f0e5c6;
+  --gt-error-text: #974b40;
+  --gt-error-surface: #fff0ed;
+  --gt-error-border: #f3ded8;
+  --gt-info-text: #526c80;
+  --gt-info-surface: #e6edf1;
+  --gt-info-border: #e6edf1;
+}
+
+html[data-theme="dark"] {
+  --gt-page-background: #19231d;
+  --gt-page-background-soft: #1e2a22;
+  --gt-loading-accent: #aec39f;
+  --gt-surface: #243129;
+  --gt-surface-elevated: #2b392f;
+  --gt-text-primary: #e7eee4;
+  --gt-text-secondary: #becbbd;
+  --gt-forest: #a9bd9e;
+  --gt-forest-deep: #c8d5bd;
+  --gt-green-muted: #a4b99c;
+  --gt-border: rgba(177, 195, 175, 0.14);
+  --gt-shadow: 0 8px 24px rgba(5, 12, 8, 0.16);
+  --gt-shadow-elevated: 0 14px 32px rgba(5, 12, 8, 0.22);
+  --gt-focus-ring: 0 0 0 3px rgba(184, 203, 170, 0.32);
+  --gt-overlay: rgba(9, 16, 11, 0.64);
+  --gt-success-text: #b9d9bd;
+  --gt-success-surface: #293b2d;
+  --gt-success-border: rgba(142, 183, 146, 0.22);
+  --gt-warning-text: #dfd0a5;
+  --gt-warning-surface: #383629;
+  --gt-warning-border: rgba(194, 183, 141, 0.2);
+  --gt-error-text: #e4b3a9;
+  --gt-error-surface: #3a2c29;
+  --gt-error-border: rgba(190, 128, 115, 0.22);
+  --gt-info-text: #c2d2c5;
+  --gt-info-surface: #29362e;
+  --gt-info-border: rgba(155, 181, 161, 0.18);
+}
+
 html,
 body,
 #root {
@@ -13,6 +73,114 @@ body {
   font-family: Arial, sans-serif;
   background: #ffffff;
   color: #242424;
+}
+
+html[data-theme="dark"] body {
+  background: var(--gt-page-background);
+  color: var(--gt-text-primary);
+}
+
+/* Dark surface fallbacks for common page and component patterns. */
+html[data-theme="dark"] :is(
+  article,
+  dialog,
+  [role="dialog"],
+  [role="menu"],
+  [role="listbox"],
+  table,
+  .card,
+  .panel,
+  .directory,
+  .info-item,
+  .input-wrap,
+  .search,
+  .status-filter,
+  .filter-panel,
+  .table-scroll,
+  .empty-state
+) {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] :is(input, textarea, select) {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+
+html[data-theme="dark"] :is(button, [role="button"]) {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+
+html[data-theme="dark"] :is(th, td) {
+  color: var(--gt-text-primary);
+  border-color: var(--gt-border);
+}
+
+html[data-theme="dark"] :is(input, textarea, select)::placeholder {
+  color: var(--gt-text-secondary);
+  opacity: .85;
+}
+
+html[data-theme="dark"] :is(input, textarea, select):focus-visible,
+html[data-theme="dark"] :is(button, a, [role="button"]):focus-visible {
+  outline-color: var(--gt-forest);
+  box-shadow: var(--gt-focus-ring);
+}
+
+html[data-theme="dark"] :is(button, input, textarea, select):disabled {
+  opacity: .58;
+}
+
+html[data-theme="dark"] :is(
+  [class*="status"][class*="success"], [class*="badge"][class*="success"], [class*="pill"][class*="success"],
+  [class*="status"][class*="approved"], [class*="badge"][class*="approved"], [class*="pill"][class*="approved"],
+  [class*="status"][class*="completed"], [class*="badge"][class*="completed"], [class*="pill"][class*="completed"],
+  [class*="status"][class*="reviewed"], [class*="badge"][class*="reviewed"], [class*="pill"][class*="reviewed"],
+  [class*="status"][class*="accepted"], [class*="badge"][class*="accepted"], [class*="pill"][class*="accepted"],
+  [class*="status"][class*="available"], [class*="badge"][class*="available"], [class*="pill"][class*="available"]
+) {
+  color: var(--gt-success-text);
+  background-color: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+
+html[data-theme="dark"] :is(
+  [class*="status"][class*="warning"], [class*="badge"][class*="warning"], [class*="pill"][class*="warning"],
+  [class*="status"][class*="pending"], [class*="badge"][class*="pending"], [class*="pill"][class*="pending"],
+  [class*="status"][class*="revision"], [class*="badge"][class*="revision"], [class*="pill"][class*="revision"],
+  [class*="status"][class*="changes-requested"], [class*="badge"][class*="changes-requested"], [class*="pill"][class*="changes-requested"]
+) {
+  color: var(--gt-warning-text);
+  background-color: var(--gt-warning-surface);
+  border-color: var(--gt-warning-border);
+}
+
+html[data-theme="dark"] :is(
+  [class*="status"][class*="error"], [class*="badge"][class*="error"], [class*="pill"][class*="error"],
+  [class*="status"][class*="danger"], [class*="badge"][class*="danger"], [class*="pill"][class*="danger"],
+  [class*="status"][class*="rejected"], [class*="badge"][class*="rejected"], [class*="pill"][class*="rejected"],
+  [class*="status"][class*="dissolved"], [class*="badge"][class*="dissolved"], [class*="pill"][class*="dissolved"],
+  [class*="status"][class*="overdue"], [class*="badge"][class*="overdue"], [class*="pill"][class*="overdue"],
+  [class*="status"][class*="unavailable"], [class*="badge"][class*="unavailable"], [class*="pill"][class*="unavailable"]
+) {
+  color: var(--gt-error-text);
+  background-color: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
+}
+
+html[data-theme="dark"] :is(
+  [class*="status"][class*="in-progress"], [class*="badge"][class*="in-progress"], [class*="pill"][class*="in-progress"],
+  [class*="info-status"]
+) {
+  color: var(--gt-info-text);
+  background-color: var(--gt-info-surface);
+  border-color: var(--gt-info-border);
 }
 
 a {

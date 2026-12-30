@@ -7,6 +7,9 @@
   min-height: 100vh;
   background: #f5f3eb;
   color: #294638;
+  --tasks-progress-todo-color: #b6a16d;
+  --tasks-progress-in-progress-color: #6d9274;
+  --tasks-progress-completed-color: #355b43;
 }
 
 .tasks-progress-content {
@@ -629,4 +632,117 @@
 
 .tasks-progress-empty a:hover {
   background: #294638;
+}
+
+html[data-theme="dark"] .tasks-progress-page {
+  color: var(--gt-text-primary);
+  background-color: var(--gt-page-background);
+  --tasks-progress-todo-color: var(--gt-warning-text);
+  --tasks-progress-in-progress-color: var(--gt-info-text);
+  --tasks-progress-completed-color: var(--gt-success-text);
+}
+html[data-theme="dark"] .tasks-progress-page :is(h1, h2, h3, h4, strong, label) { color: var(--gt-text-primary); }
+html[data-theme="dark"] .tasks-progress-page :is(p, small, time, .muted, [class*="eyebrow"], [class*="kicker"], [class*="description"], [class*="meta"]) { color: var(--gt-text-secondary); }
+html[data-theme="dark"] .tasks-progress-page :is(a, a:visited) { color: var(--gt-forest); }
+html[data-theme="dark"] .tasks-progress-page :is(input, textarea, select) { color: var(--gt-text-primary); background-color: var(--gt-surface-elevated); border-color: var(--gt-border); }
+html[data-theme="dark"] .tasks-progress-page :is(input, textarea, select)::placeholder { color: var(--gt-text-secondary); opacity: .85; }
+html[data-theme="dark"] .tasks-progress-page :is(input, textarea, select):focus { border-color: var(--gt-forest); outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .tasks-progress-page :is(button, [role="button"]) { border-color: var(--gt-border); }
+html[data-theme="dark"] .tasks-progress-page :is(button, a, input, textarea, select):focus-visible { outline-color: var(--gt-forest); box-shadow: var(--gt-focus-ring); }
+html[data-theme="dark"] .tasks-progress-page :is(button, input, textarea, select):disabled { opacity: .58; }
+html[data-theme="dark"] .tasks-progress-page :is([class*="status"][class*="success"], [class*="badge"][class*="success"], [class*="pill"][class*="success"], [class*="status"][class*="approved"], [class*="badge"][class*="approved"], [class*="pill"][class*="approved"], [class*="status"][class*="completed"], [class*="badge"][class*="completed"], [class*="pill"][class*="completed"], [class*="status"][class*="reviewed"], [class*="badge"][class*="reviewed"], [class*="pill"][class*="reviewed"]) { color: var(--gt-success-text); background-color: var(--gt-success-surface); border-color: var(--gt-success-border); }
+html[data-theme="dark"] .tasks-progress-page :is([class*="status"][class*="warning"], [class*="badge"][class*="warning"], [class*="pill"][class*="warning"], [class*="status"][class*="requested"], [class*="badge"][class*="requested"], [class*="pill"][class*="requested"], [class*="status"][class*="pending"], [class*="badge"][class*="pending"], [class*="pill"][class*="pending"]) { color: var(--gt-warning-text); background-color: var(--gt-warning-surface); border-color: var(--gt-warning-border); }
+html[data-theme="dark"] .tasks-progress-page :is([class*="status"][class*="error"], [class*="badge"][class*="error"], [class*="pill"][class*="error"], [class*="status"][class*="danger"], [class*="badge"][class*="danger"], [class*="pill"][class*="danger"], [class*="status"][class*="decline"], [class*="badge"][class*="decline"], [class*="pill"][class*="decline"]) { color: var(--gt-error-text); background-color: var(--gt-error-surface); border-color: var(--gt-error-border); }
+html[data-theme="dark"] .tasks-progress-page :is([class*="info-status"], [class*="status"][class*="in-progress"], [class*="badge"][class*="in-progress"], [class*="pill"][class*="in-progress"], [class*="status"][class*="to-do"], [class*="badge"][class*="to-do"], [class*="pill"][class*="to-do"]) { color: var(--gt-info-text); background-color: var(--gt-info-surface); border-color: var(--gt-info-border); }
+html[data-theme="dark"] .tasks-progress-page :is(button, a):hover { filter: brightness(1.12); }
+html[data-theme="dark"] .tasks-progress-page :is(button, a):disabled { filter: none; }
+
+html[data-theme="dark"] .tasks-progress-page button { color: var(--gt-text-primary); background: var(--gt-surface-elevated); }
+html[data-theme="dark"] .tasks-progress-page :is(button, a)[class*="primary"],
+html[data-theme="dark"] .tasks-progress-page :is(button, a)[class*="submit"],
+html[data-theme="dark"] .tasks-progress-page :is(button, a)[class*="accept"] { color: var(--gt-page-background); background: var(--gt-forest); border-color: var(--gt-forest); }
+html[data-theme="dark"] .tasks-progress-page select option { color: var(--gt-text-primary); background: var(--gt-surface); }
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-bar-track { background: var(--gt-surface-elevated); }
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-dot.todo { background: var(--gt-warning-text); }
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-dot.in-progress { background: var(--gt-info-text); }
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-dot.completed { background: var(--gt-success-text); }
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-status.todo {
+  color: var(--gt-warning-text); background: var(--gt-warning-surface); border-color: var(--gt-warning-border);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-status.in-progress {
+  color: var(--gt-info-text); background: var(--gt-info-surface); border-color: var(--gt-info-border);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-status.completed {
+  color: var(--gt-success-text); background: var(--gt-success-surface); border-color: var(--gt-success-border);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-due.overdue { color: var(--gt-error-text); }
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-due em {
+  color: var(--gt-error-text); background: var(--gt-error-surface); border: 1px solid var(--gt-error-border);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-stat-card.total .tasks-progress-stat-icon {
+  color: var(--gt-info-text); background: var(--gt-info-surface);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-stat-card.active .tasks-progress-stat-icon {
+  color: var(--gt-info-text); background: var(--gt-info-surface);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-stat-card.completed .tasks-progress-stat-icon {
+  color: var(--gt-success-text); background: var(--gt-success-surface);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-stat-card.overdue .tasks-progress-stat-icon {
+  color: var(--gt-error-text); background: var(--gt-error-surface);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-hero {
+  color: var(--gt-text-primary);
+  background: linear-gradient(120deg, var(--gt-surface), var(--gt-surface-elevated));
+  border: 1px solid var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .tasks-progress-page :is(.tasks-progress-breakdown, .tasks-progress-empty, .tasks-progress-task-card, .tasks-progress-stat-card) {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-ring-inner {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-ring {
+  background: conic-gradient(var(--gt-forest) var(--progress-value), rgba(177, 195, 175, 0.18) var(--progress-value));
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-ring-inner :is(strong, span) {
+  color: var(--gt-text-primary);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-role {
+  color: var(--gt-forest);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-task-count {
+  color: var(--gt-text-secondary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-filter {
+  color: var(--gt-text-secondary);
+  background: transparent;
+  border-color: var(--gt-border);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-filter.active {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-empty-icon {
+  color: var(--gt-forest);
+  background: var(--gt-surface-elevated);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-empty a {
+  color: var(--gt-page-background);
+  background: var(--gt-forest);
+  border-color: var(--gt-forest);
+}
+html[data-theme="dark"] .tasks-progress-page .tasks-progress-empty a:hover {
+  color: var(--gt-page-background);
+  background: var(--gt-forest-deep);
 }

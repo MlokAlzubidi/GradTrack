@@ -1,3 +1,4 @@
+export const validate = (schema) => {
 import { cleanupUploadedFiles } from "../config/multer.config.js";
 
 export const validate = (schema, { cleanupUploads = false } = {}) => {
@@ -5,6 +6,7 @@ export const validate = (schema, { cleanupUploads = false } = {}) => {
         const result = schema.safeParse(req.body);
 
         if (!result.success) {
+            return res.status(400).json({
             const response = () => res.status(400).json({
                 success: false,
                 message: "Validation failed",

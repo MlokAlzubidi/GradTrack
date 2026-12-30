@@ -937,7 +937,6 @@
   }
 }
 
-
 /* ==========================================
    GradTrack — Softer Visual Refinement
    ========================================== */
@@ -2253,4 +2252,205 @@
   .role-option:active {
     transform: none;
   }
+}
+
+/* Dark theme overrides follow the complete light-mode cascade above. */
+html[data-theme="dark"] .role-selection-page {
+  --role-forest: var(--gt-text-primary);
+  --role-deep-forest: var(--gt-forest-deep);
+  --role-green: var(--gt-forest);
+  --role-sage: var(--gt-green-muted);
+  --role-cream: var(--gt-page-background);
+  --role-white: var(--gt-surface);
+  --role-muted: var(--gt-text-secondary);
+  --role-border: var(--gt-border);
+
+  color: var(--gt-text-primary);
+  background: linear-gradient(135deg, var(--gt-page-background), var(--gt-page-background-soft)) !important;
+}
+
+html[data-theme="dark"] .role-selection-page::before {
+  background-image: radial-gradient(rgba(177, 205, 163, 0.16) 0.8px, transparent 0.8px);
+}
+
+html[data-theme="dark"] .role-selection-page .decoration-one,
+html[data-theme="dark"] .role-selection-page .decoration-two {
+  background: radial-gradient(circle, rgba(110, 151, 105, 0.2), rgba(70, 111, 78, 0.08) 42%, transparent 72%);
+}
+
+html[data-theme="dark"] .role-selection-shell {
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow-elevated);
+}
+
+html[data-theme="dark"] .role-brand-panel {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+}
+
+html[data-theme="dark"] .role-brand,
+html[data-theme="dark"] .role-brand-copy h1,
+html[data-theme="dark"] .role-journey-card-header p,
+html[data-theme="dark"] .role-journey-step.current {
+  color: var(--gt-text-primary);
+}
+
+html[data-theme="dark"] .role-brand-name span,
+html[data-theme="dark"] .role-brand-copy h1 span,
+html[data-theme="dark"] .role-brand-eyebrow,
+html[data-theme="dark"] .role-journey-label,
+html[data-theme="dark"] .role-journey-sparkle {
+  color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-brand-description,
+html[data-theme="dark"] .role-journey-step,
+html[data-theme="dark"] .role-journey-footer,
+html[data-theme="dark"] .role-brand-footer p {
+  color: var(--gt-text-secondary);
+}
+
+html[data-theme="dark"] .role-brand-mark,
+html[data-theme="dark"] .role-brand-tag,
+html[data-theme="dark"] .role-journey-icon,
+html[data-theme="dark"] .role-step-marker {
+  color: var(--gt-forest);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+}
+
+html[data-theme="dark"] .role-journey-card {
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] .role-journey-line,
+html[data-theme="dark"] .role-footer-line {
+  background: var(--gt-border);
+}
+
+html[data-theme="dark"] .role-journey-step.completed .role-step-marker {
+  color: var(--gt-page-background);
+  background: var(--gt-forest);
+  border-color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-journey-step.current .role-step-marker {
+  color: var(--gt-forest-deep);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-forest);
+  box-shadow: var(--gt-focus-ring);
+}
+
+html[data-theme="dark"] .role-choice-panel {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+}
+
+html[data-theme="dark"] .role-choice-step,
+html[data-theme="dark"] .role-option-kicker,
+html[data-theme="dark"] .role-option-arrow {
+  color: var(--gt-text-secondary);
+}
+
+html[data-theme="dark"] .role-choice-heading h2 span {
+  color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-choice-step-dot {
+  background: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-option {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] .role-option::before {
+  background: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-option::after {
+  background: linear-gradient(112deg, transparent 20%, rgba(220, 235, 218, 0.04) 48%, transparent 75%);
+}
+
+html[data-theme="dark"] .role-option:hover {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface);
+  border-color: var(--gt-forest);
+  box-shadow: var(--gt-shadow-elevated);
+}
+
+html[data-theme="dark"] .role-option-icon {
+  color: var(--gt-forest);
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+}
+
+html[data-theme="dark"] .role-option:hover .role-option-icon {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-option .supervisor-option-icon {
+  color: #e2c789;
+  background: #3b3220;
+  border-color: #66552e;
+}
+
+html[data-theme="dark"] .role-option-supervisor:hover .supervisor-option-icon {
+  color: #211c12;
+  background: #d3b66e;
+  border-color: #e2c789;
+}
+
+html[data-theme="dark"] .role-option h3 {
+  color: var(--gt-text-primary);
+}
+
+html[data-theme="dark"] .role-option-content p,
+html[data-theme="dark"] .role-choice-heading p {
+  color: var(--gt-text-secondary);
+}
+
+html[data-theme="dark"] .role-option:hover .role-option-arrow {
+  color: var(--gt-forest);
+  background: var(--gt-surface);
+}
+
+html[data-theme="dark"] .role-option-bottom,
+html[data-theme="dark"] .role-choice-footer {
+  border-top-color: var(--gt-border);
+}
+
+html[data-theme="dark"] .role-option-bottom {
+  color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-footer-shield {
+  color: var(--gt-forest);
+  background: var(--gt-surface-elevated);
+}
+
+html[data-theme="dark"] .role-choice-footer p,
+html[data-theme="dark"] .role-page-footer {
+  color: var(--gt-text-secondary);
+}
+
+html[data-theme="dark"] .role-page-footer > span:first-child {
+  color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-page-footer-dot {
+  background: var(--gt-forest);
+}
+
+html[data-theme="dark"] .role-option:focus-visible {
+  outline-color: var(--gt-forest);
+  box-shadow: var(--gt-focus-ring);
 }

@@ -147,6 +147,18 @@ function saveAllTasks(tasks) {
   }
 }
 // إرسال إشعار إلى الطالب عند إسناد مهمة جديدة إليه.
+function getTaskCreationFields(existingTask) {
+  if (existingTask?.createdAt) {
+    return { id: existingTask.id, createdAt: existingTask.createdAt };
+  }
+
+  const createdAt = new Date();
+  return {
+    id: existingTask ? existingTask.id : createdAt.getTime(),
+    createdAt: createdAt.toISOString(),
+  };
+}
+
 function createTaskAssignmentNotification({
   recipientId,
   leaderName,
@@ -278,10 +290,11 @@ function ManageTasks() {
     }
 
     const isEditing = Boolean(existingTask);
+    const taskCreationFields = getTaskCreationFields(existingTask);
 
     const updatedTask = {
       ...(existingTask || {}),
-      id: isEditing ? existingTask.id : Date.now(),
+      id: taskCreationFields.id,
       teamId: currentTeam.id,
       title: title.trim(),
       description: description.trim(),
@@ -290,8 +303,7 @@ function ManageTasks() {
       dueDate,
       status: existingTask?.status || "To Do",
       createdBy: existingTask?.createdBy || currentStudentId,
-      createdAt:
-        existingTask?.createdAt || new Date().toISOString(),
+      createdAt: taskCreationFields.createdAt,
 
       // المحافظة على بيانات التسليم عند تعديل المهمة.
       submissions: Array.isArray(existingTask?.submissions)

@@ -46,7 +46,6 @@ export const getMe = async (req, res) => {
 // Update the currently authenticated user's profile
 export const updateMe = async (req, res) => {
     try {
-        const { fullName, email } = req.body;
 
         const user = await User.findById(req.user.userId);
 

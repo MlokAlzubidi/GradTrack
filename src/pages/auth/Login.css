@@ -669,3 +669,141 @@
     transform: none;
   }
 }
+
+html[data-theme="dark"] .login-page {
+  --login-forest: var(--gt-text-primary);
+  --login-deep-forest: var(--gt-forest-deep);
+  --login-green: var(--gt-forest);
+  --login-sage: var(--gt-green-muted);
+  --login-cream: var(--gt-page-background);
+  --login-white: var(--gt-surface);
+  --login-muted: var(--gt-text-secondary);
+  --login-border: var(--gt-border);
+
+  background: linear-gradient(125deg, var(--gt-page-background), var(--gt-page-background-soft), var(--gt-page-background));
+  color: var(--gt-text-primary);
+}
+
+html[data-theme="dark"] .login-orb-one,
+html[data-theme="dark"] .login-orb-two {
+  background: radial-gradient(circle, rgba(116, 157, 113, 0.2), rgba(77, 115, 83, 0.08) 42%, transparent 72%);
+}
+
+html[data-theme="dark"] .login-container {
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  box-shadow: var(--gt-shadow-elevated);
+}
+
+html[data-theme="dark"] .login-back-link {
+  color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .login-brand-icon,
+html[data-theme="dark"] .login-heading-icon {
+  color: var(--gt-forest);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+}
+
+html[data-theme="dark"] .login-brand-name span {
+  color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .login-container h2,
+html[data-theme="dark"] .form-group label {
+  color: var(--gt-text-primary);
+}
+
+html[data-theme="dark"] .login-heading-icon:hover {
+  background: var(--gt-surface-elevated);
+}
+
+html[data-theme="dark"] .login-page .form-group:focus-within label {
+  color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .login-page .form-group input {
+  color: var(--gt-text-primary);
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-border);
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .login-page .form-group input::placeholder {
+  color: var(--gt-text-secondary);
+}
+
+html[data-theme="dark"] .login-page .form-group input:hover {
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .login-page .form-group input:focus {
+  background: var(--gt-surface-elevated);
+  border-color: var(--gt-forest);
+  box-shadow: var(--gt-focus-ring);
+}
+
+html[data-theme="dark"] .login-page .form-group input[aria-invalid="true"] {
+  border-color: var(--gt-error-text);
+  box-shadow: 0 0 0 3px rgba(240, 170, 160, 0.16);
+}
+
+html[data-theme="dark"] .login-page .form-group input:-webkit-autofill,
+html[data-theme="dark"] .login-page .form-group input:-webkit-autofill:hover,
+html[data-theme="dark"] .login-page .form-group input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--gt-text-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--gt-surface-elevated) inset;
+  caret-color: var(--gt-text-primary);
+}
+
+html[data-theme="dark"] .login-links a,
+html[data-theme="dark"] .register-link a {
+  color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .login-links a:hover,
+html[data-theme="dark"] .register-link a:hover {
+  color: var(--gt-forest-deep);
+}
+
+html[data-theme="dark"] .login-container form .login-submit-button {
+  background: var(--gt-forest);
+  color: var(--gt-page-background);
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] .login-submit-button:hover {
+  box-shadow: var(--gt-shadow-elevated);
+}
+
+html[data-theme="dark"] .login-submit-button:active {
+  box-shadow: var(--gt-shadow);
+}
+
+html[data-theme="dark"] .login-submit-button:focus-visible {
+  outline-color: var(--gt-forest);
+}
+
+html[data-theme="dark"] .login-submit-button:disabled {
+  color: var(--gt-text-secondary);
+  background: var(--gt-surface-elevated);
+  cursor: wait;
+}
+
+html[data-theme="dark"] .login-page .error-message {
+  color: var(--gt-error-text);
+  background: var(--gt-error-surface);
+  border-color: var(--gt-error-border);
+}
+
+html[data-theme="dark"] .login-page .login-success-message {
+  color: var(--gt-success-text);
+  background: var(--gt-success-surface);
+  border-color: var(--gt-success-border);
+}
+
+html[data-theme="dark"] .login-page .register-link {
+  color: var(--gt-text-secondary);
+}
