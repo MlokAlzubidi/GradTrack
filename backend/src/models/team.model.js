@@ -65,11 +65,6 @@ teamSchema.methods.hasMember = function (userId) {
     return this.members.some((member) => (member._id || member).toString() === String(userId));
 };
 
-teamSchema.methods.isSupervisor = function (userId) {
-    if (!this.supervisor) return false;
-    return (this.supervisor._id || this.supervisor).toString() === String(userId);
-};
-
 const Team = mongoose.model("Team", teamSchema);
 
 export default Team;
