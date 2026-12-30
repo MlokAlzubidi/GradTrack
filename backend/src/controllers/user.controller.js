@@ -42,10 +42,50 @@ export const getMe = async (req, res) => {
     }
 };
 
+export const listSupervisors = async (req, res) => {
+    try {
+        const supervisors = await User.find({ role: "supervisor", isActive: true })
+            .select("_id fullName email staffId acceptingSupervision")
+            .sort({ fullName: 1 });
+
+        return res.status(200).json({
+            success: true,
+            message: "Supervisors retrieved successfully.",
+            supervisors: supervisors.map((supervisor) => {
+                const id = supervisor._id.toString();
+
+                return {
+                    _id: id,
+                    id,
+                    fullName: supervisor.fullName,
+                    name: supervisor.fullName,
+                    email: supervisor.email,
+                    staffId: supervisor.staffId,
+                    acceptingSupervision: supervisor.acceptingSupervision === true
+                };
+            })
+        });
+    } catch (error) {
+        console.error("List supervisors error:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve supervisors."
+        });
+    }
+};
 
 // Update the currently authenticated user's profile
 export const updateMe = async (req, res) => {
     try {
+        const { fullName, email, acceptingSupervision } = req.body;
+
+        if (acceptingSupervision !== undefined && req.user.role !== "supervisor") {
+            return res.status(403).json({
+                success: false,
+                message: "Only supervisors can update supervision availability."
+            });
+        }
 
         const user = await User.findById(req.user.userId);
 
@@ -67,6 +107,10 @@ export const updateMe = async (req, res) => {
             } else {
                 user.email = email.trim().toLowerCase();
             }
+        }
+
+        if (acceptingSupervision !== undefined) {
+            user.acceptingSupervision = acceptingSupervision;
         }
 
         // Save changes with Mongoose validation

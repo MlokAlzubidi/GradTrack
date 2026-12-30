@@ -1,4 +1,3 @@
-export const validate = (schema) => {
 import { cleanupUploadedFiles } from "../config/multer.config.js";
 
 export const validate = (schema, { cleanupUploads = false } = {}) => {
@@ -6,8 +5,7 @@ export const validate = (schema, { cleanupUploads = false } = {}) => {
         const result = schema.safeParse(req.body);
 
         if (!result.success) {
-            return res.status(400).json({
-            const response = () => res.status(400).json({
+            const sendValidationError = () => res.status(400).json({
                 success: false,
                 message: "Validation failed",
                 errors: result.error.issues.map((issue) => ({
@@ -16,11 +14,13 @@ export const validate = (schema, { cleanupUploads = false } = {}) => {
                 }))
             });
 
-            if (!cleanupUploads) return response();
+            if (!cleanupUploads) return sendValidationError();
 
             return cleanupUploadedFiles(req)
-                .catch((error) => console.error("Upload cleanup failed:", error.message))
-                .finally(response);
+                .catch((error) => {
+                    console.error("Upload cleanup failed:", error.message);
+                })
+                .then(sendValidationError);
         }
 
         req.body = result.data;
