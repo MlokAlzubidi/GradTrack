@@ -37,3 +37,9 @@ coverage
 .env
 .env.*
 !.env.example
+  
+# Firebase credentials
+firebase-service-account.json
+
+# Uploaded proposal files
+backend/uploads/
