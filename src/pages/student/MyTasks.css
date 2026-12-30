@@ -444,3 +444,56 @@ html[data-theme="dark"] .my-tasks-page .my-task-review-status.changes-requested 
   background: var(--gt-warning-surface);
   border-color: var(--gt-warning-border);
 }
+
+/* زر بدء المهمة ورابط تنزيل الملف المرفوع */
+.my-task-status-control span {
+  color: #35463b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.my-task-start-button {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 1px solid #355b43;
+  border-radius: 8px;
+  background: transparent;
+  color: #355b43;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.my-task-start-button:hover:not(:disabled) {
+  background: #355b43;
+  color: #ffffff;
+}
+
+.my-task-submission button:disabled,
+.my-task-start-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.my-task-download-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #355b43;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+html[data-theme="dark"] .my-tasks-page .my-task-status-control span {
+  color: var(--gt-text-secondary);
+}
+
+html[data-theme="dark"] .my-tasks-page .my-task-start-button,
+html[data-theme="dark"] .my-tasks-page .my-task-download-link {
+  color: var(--gt-forest);
+  border-color: var(--gt-forest);
+}

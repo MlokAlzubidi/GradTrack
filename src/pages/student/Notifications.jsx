@@ -13,6 +13,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
+import { pushNotificationReads } from "../../services/notificationApi";
 import "./Notifications.css";
 
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
@@ -201,6 +202,7 @@ function Notifications() {
       // تحديث عداد الجرس مباشرة بعد تعليم الإشعارات كمقروءة.
       if (hasChanges) {
         notifyNavbarToRefresh();
+        pushNotificationReads(studentId).catch(() => {});
       }
     } catch {
       setMessage(
@@ -285,6 +287,7 @@ function Notifications() {
 
       // تحديث عداد الجرس في التبويب الحالي.
       notifyNavbarToRefresh();
+      pushNotificationReads(studentId).catch(() => {});
 
       return true;
     } catch {

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import StudentNavbar from "../../components/layout/StudentNavbar";
+import { syncStudentTasks } from "../../services/taskApi";
 import "./TasksProgress.css";
 
 const TASKS_STORAGE_KEY = "gradtrack-team-tasks";
@@ -163,7 +164,22 @@ function TasksProgress() {
     : student?.teamStatus || "no-team";
 
   // قراءة المهام المحفوظة عند فتح الصفحة.
-  const [allTasks] = useState(loadTasks);
+  const [allTasks, setAllTasks] = useState(loadTasks);
+
+  // تحديث المهام من الباكند، وبعدها بنقرأ النسخة المحفوظة.
+  useEffect(() => {
+    let active = true;
+    syncStudentTasks()
+      .then(() => {
+        if (active) setAllTasks(loadTasks());
+      })
+      .catch(() => {
+        // بنعرض النسخة المحفوظة إذا السيرفر مش متاح.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [filter, setFilter] = useState("All");
 
   // عرض مهام الفريق الحالي فقط.

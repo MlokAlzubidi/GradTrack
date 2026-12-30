@@ -6,6 +6,7 @@ import Team from "../models/team.model.js";
 import User from "../models/user.model.js";
 import Submission from "../models/submission.model.js";
 import { resolveSubmissionFilePath } from "../utils/submission-file-path.js";
+import { createNotification } from "./notification.service.js";
 
 const createServiceError = (message, statusCode) => {
     const error = new Error(message);
@@ -18,7 +19,8 @@ export const createTaskService = ({
     TaskModel,
     TeamModel,
     UserModel,
-    SubmissionModel = Submission
+    SubmissionModel = Submission,
+    notificationService = null
 }) => {
 
     // Create a new task - Team Leader only
@@ -56,6 +58,24 @@ export const createTaskService = ({
         const task = new TaskModel(taskData);
 
         await task.save();
+
+        // إشعار الطالب المكلّف بالمهمة (إلا إذا القائد كلّف حاله).
+        // فشل الإشعار ما بيلغي إنشاء المهمة.
+        if (notificationService && String(taskData.assignedTo) !== String(userId)) {
+            try {
+                await notificationService({
+                    recipient: taskData.assignedTo,
+                    sender: null,
+                    source: "system",
+                    type: "task_assigned",
+                    title: "New task assigned to you",
+                    message: `You have a new task: "${task.title}".`,
+                    relatedEntity: { model: "Task", id: task._id }
+                });
+            } catch (error) {
+                console.error("Task notification failed:", error.message);
+            }
+        }
 
         return task;
     };
@@ -219,7 +239,8 @@ export const createTaskService = ({
 const taskService = createTaskService({
     TaskModel: Task,
     TeamModel: Team,
-    UserModel: User
+    UserModel: User,
+    notificationService: createNotification
 });
 
 export const createTask = taskService.createTask;

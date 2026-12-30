@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
+import { pushNotificationReads } from "../../services/notificationApi";
 import "./SupervisorNotifications.css";
 
 const NOTIFICATIONS_KEY = "gradtrack-notifications";
@@ -224,6 +225,7 @@ function SupervisorNotifications() {
       window.dispatchEvent(
         new Event("gradtrack-notifications-updated")
       );
+      pushNotificationReads(supervisor.id).catch(() => {});
 
       return true;
     } catch {

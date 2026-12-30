@@ -1,16 +1,18 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
-import { getAllMockStudents } from "../../data/mockData";
 import "./ManageTeam.css";
-import { addNotification } from "../../utils/notifications";
-import { getTeamMemberIds, prepareInvitation, prepareMemberLeave } from "../../utils/teamInvitationRules";
+import {
+  apiErrorMessage,
+  fetchMyTeam,
+  fetchTeamInvitations,
+  inviteMember,
+  leaveTeam,
+  MAX_TEAM_MEMBERS,
+  removeMember,
+} from "../../services/teamApi";
 
-const TEAMS_STORAGE_KEY = "gradtrack-teams";
-const INVITATIONS_STORAGE_KEY = "gradtrack-invitations";
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
-const STUDENT_OVERRIDES_KEY = "gradtrack-student-overrides";
-const MAX_TEAM_MEMBERS = 4;
 
 
 // قراءة الحساب الحالي من التبويب الحالي فقط.
@@ -25,104 +27,29 @@ function readCurrentStudent() {
     return null;
   }
 }
-// قراءة الفرق المحفوظة.
-function readTeams() {
-  const savedTeams = localStorage.getItem(TEAMS_STORAGE_KEY);
 
-  if (!savedTeams) return [];
+// تجهيز قائمة الأعضاء للعرض.
+function buildTeamData(team, error = "") {
+  if (!team) return { team: null, members: [], error, isLoading: false };
 
-  const teams = JSON.parse(savedTeams);
+  const members = team.members.map((member) => ({
+    ...member,
+    role: member.role === "leader" ? "Team Leader" : "Member",
+  }));
 
-  if (!Array.isArray(teams)) {
-    throw new Error("Invalid team data.");
-  }
-
-  return teams;
-}
-
-// قراءة الدعوات المحفوظة.
-function readInvitations() {
-  const savedInvitations = localStorage.getItem(
-    INVITATIONS_STORAGE_KEY
-  );
-
-  if (!savedInvitations) return [];
-
-  const invitations = JSON.parse(savedInvitations);
-
-  if (!Array.isArray(invitations)) {
-    throw new Error("Invalid invitations data.");
-  }
-
-  return invitations;
-}
-
-// قراءة بيانات الفريق الحالي.
-function loadTeamData() {
-  try {
-    const student = readCurrentStudent();
-
-    if (!student?.universityId || !student.teamId) {
-      return {
-        team: null,
-        members: [],
-        error: "",
-      };
-    }
-
-    const teams = readTeams();
-
-    const team = teams.find(
-      (item) => item.id === student.teamId
-    );
-
-    if (!team) {
-      return {
-        team: null,
-        members: [],
-        error: "Your team could not be found.",
-      };
-    }
-
-    const members = (team.members || []).map((member) => {
-      const id = member.universityId || member.id;
-
-      return {
-        ...member,
-        id,
-        universityId: id,
-        role:
-          id === team.leaderId
-            ? "Team Leader"
-            : "Member",
-      };
-    });
-
-    return { team, members, error: "" };
-  } catch {
-    return {
-      team: null,
-      members: [],
-      error: "Could not load the saved team information.",
-    };
-  }
+  return { team, members, error, isLoading: false };
 }
 
 function ManageTeam() {
   const [currentStudent, setCurrentStudent] = useState(readCurrentStudent);
-  const [teamData, setTeamData] = useState(loadTeamData);
+  const [teamData, setTeamData] = useState({ team: null, members: [], error: "", isLoading: true });
 
   const [inviteUniversityId, setInviteUniversityId] = useState("");
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
+  const [isBusy, setIsBusy] = useState(false);
 
-  const [invitations, setInvitations] = useState(() => {
-    try {
-      return readInvitations();
-    } catch {
-      return [];
-    }
-  });
+  const [pendingInvitations, setPendingInvitations] = useState([]);
 
   const team = teamData.team;
   const members = teamData.members;
@@ -132,26 +59,31 @@ function ManageTeam() {
     Boolean(team) &&
     String(team.leaderId) === String(studentId);
 
-  const memberIds = team ? getTeamMemberIds(team) : [];
+  const memberIds = team ? team.memberIds : [];
 
-  // الدعوات المعلّقة لهذا الفريق فقط.
-  const pendingInvitations = invitations.filter(
-    (invitation) =>
-      invitation.teamId === team?.id &&
-      invitation.status === "pending"
-  );
+  const refreshTeam = useCallback(async () => {
+    try {
+      const latestTeam = await fetchMyTeam();
+      setCurrentStudent(readCurrentStudent());
+      setTeamData(buildTeamData(latestTeam));
+
+      // الدعوات المعلّقة بتظهر للقائد بس.
+      const student = readCurrentStudent();
+      if (latestTeam && String(latestTeam.leaderId) === String(student?.universityId)) {
+        setPendingInvitations(await fetchTeamInvitations(latestTeam.id));
+      } else {
+        setPendingInvitations([]);
+      }
+    } catch (error) {
+      setTeamData(buildTeamData(null, apiErrorMessage(error, "Could not load your team.")));
+    }
+  }, []);
 
   useEffect(() => {
-    function refreshInvitations() {
-      try { setInvitations(readInvitations()); } catch { /* Keep current view if storage is temporarily invalid. */ }
-    }
-    window.addEventListener("storage", refreshInvitations);
-    window.addEventListener("focus", refreshInvitations);
-    return () => {
-      window.removeEventListener("storage", refreshInvitations);
-      window.removeEventListener("focus", refreshInvitations);
-    };
-  }, []);
+    refreshTeam();
+    window.addEventListener("focus", refreshTeam);
+    return () => window.removeEventListener("focus", refreshTeam);
+  }, [refreshTeam]);
 
   function showMessage(text, type = "info") {
     setMessage(text);
@@ -159,7 +91,7 @@ function ManageTeam() {
   }
 
   // إرسال دعوة باستخدام الرقم الجامعي للطالب.
-  function handleSendInvitation(event) {
+  async function handleSendInvitation(event) {
     event.preventDefault();
     showMessage("");
 
@@ -170,91 +102,31 @@ function ManageTeam() {
       return;
     }
 
+    if (!/^\d{11}$/.test(targetId)) {
+      showMessage("University ID must contain exactly 11 digits.", "error");
+      return;
+    }
+
     if (!team || !isLeader) {
       showMessage("Only the Team Leader can send invitations.", "error");
       return;
     }
 
-    let students;
-    let teams;
-    let allInvitations;
-
+    setIsBusy(true);
     try {
-      students = getAllMockStudents();
-      teams = readTeams();
-      allInvitations = readInvitations();
-    } catch {
-      showMessage("Could not read the saved team information.", "error");
-      return;
-    }
-
-    // نتأكد أن الرقم الجامعي مرتبط بحساب موجود.
-    const invitedStudent = students.find(
-      (student) =>
-        String(student.universityId).trim() === targetId
-    );
-
-    if (!invitedStudent) {
-      showMessage(
-        "No registered student was found with that university ID.",
-        "error"
-      );
-      return;
-    }
-
-    const prepared = prepareInvitation({
-      team,
-      student: currentStudent,
-      invitedStudent,
-      teams,
-      invitations: allInvitations,
-    });
-    if (prepared.error) {
-      showMessage(prepared.error, "error");
-      return;
-    }
-    const invitation = prepared.invitation;
-
-    const updatedInvitations = [
-      ...allInvitations,
-      invitation,
-    ];
-
-    try {
-      localStorage.setItem(
-        INVITATIONS_STORAGE_KEY,
-        JSON.stringify(updatedInvitations)
-      );
-
-      setInvitations(updatedInvitations);
-setInviteUniversityId("");
-
-const notificationSaved = addNotification({
-  id: `invitation-${invitation.id}-${targetId}`,
-  recipientId: targetId,
-  type: "invitation",
-  title: "New Team Invitation",
-  message: `${currentStudent.name || "A Team Leader"} invited you to join ${team.name}.`,
-  link: "/student/invitations",
-  relatedId: invitation.id,
-});
-
-showMessage(
-  notificationSaved
-    ? `Invitation sent to ${invitation.invitedStudentName} (${targetId}).`
-    : "The invitation was sent, but its notification could not be saved.",
-  notificationSaved ? "success" : "error"
-);
-    } catch {
-      showMessage(
-        "Could not save the invitation in this browser.",
-        "error"
-      );
+      await inviteMember(team.id, targetId);
+      setInviteUniversityId("");
+      setPendingInvitations(await fetchTeamInvitations(team.id));
+      showMessage(`Invitation sent to ${targetId}.`, "success");
+    } catch (error) {
+      showMessage(apiErrorMessage(error, "Could not send the invitation."), "error");
+    } finally {
+      setIsBusy(false);
     }
   }
 
-  // إزالة عضو عادي وتحديث بيانات العضوية.
-  function handleRemoveMember(member) {
+  // إزالة عضو عادي من الفريق.
+  async function handleRemoveMember(member) {
     if (!team || !isLeader) {
       showMessage("Only the Team Leader can remove members.", "error");
       return;
@@ -262,13 +134,6 @@ showMessage(
 
     if (member.role === "Team Leader") {
       showMessage("The Team Leader cannot be removed.", "error");
-      return;
-    }
-
-    const memberId = member.universityId;
-
-    if (!memberId) {
-      showMessage("Could not identify this student.", "error");
       return;
     }
 
@@ -280,116 +145,39 @@ showMessage(
       return;
     }
 
+    setIsBusy(true);
     try {
-      const teams = readTeams();
-
-      const updatedTeam = {
-        ...team,
-      memberIds: getTeamMemberIds(team).filter(
-          (id) => String(id) !== String(memberId)
-        ),
-        members: (team.members || []).filter(
-          (item) =>
-            String(item.universityId || item.id) !== String(memberId)
-        ),
-      };
-
-      const updatedTeams = teams.map((item) =>
-        item.id === team.id ? updatedTeam : item
-      );
-
-      const savedOverrides = localStorage.getItem(
-        STUDENT_OVERRIDES_KEY
-      );
-
-      const overrides = savedOverrides
-        ? JSON.parse(savedOverrides)
-        : {};
-
-      const updatedOverrides = {
-        ...overrides,
-        [memberId]: {
-          ...(overrides[memberId] || {}),
-          teamStatus: "no-team",
-          teamId: null,
-        },
-      };
-
-      localStorage.setItem(
-        TEAMS_STORAGE_KEY,
-        JSON.stringify(updatedTeams)
-      );
-
-      localStorage.setItem(
-        STUDENT_OVERRIDES_KEY,
-        JSON.stringify(updatedOverrides)
-      );
-
-      setTeamData({
-        team: updatedTeam,
-        members: updatedTeam.members.map((item) => {
-          const id = item.universityId || item.id;
-
-          return {
-            ...item,
-            id,
-            universityId: id,
-            role:
-              id === updatedTeam.leaderId
-                ? "Team Leader"
-                : "Member",
-          };
-        }),
-        error: "",
-      });
-
+      const updatedTeam = await removeMember(team.id, member.userId);
+      setTeamData(buildTeamData(updatedTeam));
       showMessage(
         `${member.name} was removed from the team.`,
         "success"
       );
-    } catch {
-      showMessage("Could not update the team.", "error");
+    } catch (error) {
+      showMessage(apiErrorMessage(error, "Could not update the team."), "error");
+    } finally {
+      setIsBusy(false);
     }
   }
 
-  function handleLeaveTeam() {
+  async function handleLeaveTeam() {
     if (!team || !studentId) return;
-    if (String(team.leaderId) === String(studentId)) {
-      showMessage("Team Leaders cannot leave while they are responsible for the team. Transfer leadership first; leadership transfer is not available yet.", "error");
+    if (isLeader) {
+      showMessage("Team Leaders cannot leave while they are responsible for the team.", "error");
       return;
     }
     if (!window.confirm(`Leave ${team.name}? You can accept a pending invitation after leaving.`)) return;
+
+    setIsBusy(true);
     try {
-      const teams = readTeams();
-      const prepared = prepareMemberLeave({ teams, student: currentStudent });
-      if (prepared.error) {
-        showMessage(prepared.error, "error");
-        return;
-      }
-      const { teams: updatedTeams, student: updatedStudent } = prepared;
-      const savedOverrides = localStorage.getItem(STUDENT_OVERRIDES_KEY);
-      const overrides = savedOverrides ? JSON.parse(savedOverrides) : {};
-      if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) throw new Error("Invalid student overrides.");
-      const updatedOverrides = { ...overrides, [studentId]: { ...(overrides[studentId] || {}), teamStatus: "no-team", teamId: null } };
-      const oldTeams = localStorage.getItem(TEAMS_STORAGE_KEY);
-      const oldOverrides = localStorage.getItem(STUDENT_OVERRIDES_KEY);
-      const oldSession = sessionStorage.getItem(CURRENT_STUDENT_KEY);
-      try {
-        localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(updatedTeams));
-        localStorage.setItem(STUDENT_OVERRIDES_KEY, JSON.stringify(updatedOverrides));
-        sessionStorage.setItem(CURRENT_STUDENT_KEY, JSON.stringify(updatedStudent));
-      } catch (error) {
-        if (oldTeams === null) localStorage.removeItem(TEAMS_STORAGE_KEY); else localStorage.setItem(TEAMS_STORAGE_KEY, oldTeams);
-        if (oldOverrides === null) localStorage.removeItem(STUDENT_OVERRIDES_KEY); else localStorage.setItem(STUDENT_OVERRIDES_KEY, oldOverrides);
-        if (oldSession === null) sessionStorage.removeItem(CURRENT_STUDENT_KEY); else sessionStorage.setItem(CURRENT_STUDENT_KEY, oldSession);
-        throw error;
-      }
-      setCurrentStudent(updatedStudent);
-      setTeamData({ team: null, members: [], error: "" });
-      addNotification({ id: `team-member-left-${team.id}-${studentId}-${Date.now()}`, recipientId: team.leaderId, type: "invitation", title: "Team member left", message: `${currentStudent.name || "A student"} left ${team.name}.`, link: "/student/manage-team", relatedId: team.id });
+      await leaveTeam(team.id);
+      setCurrentStudent(readCurrentStudent());
+      setTeamData(buildTeamData(null));
       showMessage(`You left ${team.name}. Your pending invitations are still available.`, "success");
-    } catch {
-      showMessage("Could not leave the team. No membership changes were saved; please try again.", "error");
+    } catch (error) {
+      showMessage(apiErrorMessage(error, "Could not leave the team. Please try again."), "error");
+    } finally {
+      setIsBusy(false);
     }
   }
 
@@ -423,7 +211,11 @@ showMessage(
           </p>
         )}
 
-        {teamData.error ? (
+        {teamData.isLoading ? (
+          <section className="manage-team-summary">
+            <p>Loading your team...</p>
+          </section>
+        ) : teamData.error ? (
           <section className="manage-team-summary">
             <h2>Unable to Load Team</h2>
             <p>{teamData.error}</p>
@@ -452,7 +244,7 @@ showMessage(
             {isLeader ? (
               <p className="manage-team-leader-leave-note">Team Leaders cannot leave while they are responsible for this team. Leadership transfer is not available.</p>
             ) : (
-              <button type="button" className="manage-team-leave" onClick={handleLeaveTeam}>Leave Team</button>
+              <button type="button" className="manage-team-leave" onClick={handleLeaveTeam} disabled={isBusy}>Leave Team</button>
             )}
 
             <section className="manage-team-members">
@@ -494,6 +286,7 @@ showMessage(
                         type="button"
                         className="manage-team-remove"
                         onClick={() => handleRemoveMember(member)}
+                        disabled={isBusy}
                       >
                         Remove
                       </button>
@@ -553,7 +346,7 @@ showMessage(
 
                     <button
                       type="submit"
-                      disabled={memberIds.length >= MAX_TEAM_MEMBERS}
+                      disabled={isBusy || memberIds.length >= MAX_TEAM_MEMBERS}
                     >
                       Send Invitation
                     </button>

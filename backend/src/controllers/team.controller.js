@@ -158,6 +158,26 @@ export const inviteMember = async (req, res) => {
     }
 };
 
+// List the team's pending invitations (leader only)
+export const getTeamInvitations = async (req, res) => {
+    try {
+        const team = await loadTeamAsLeader(req.params.id, req.user.userId);
+
+        const invitations = await Invitation.find({ team: team._id, status: "pending" })
+            .sort({ createdAt: -1 })
+            .populate("invitee", "fullName universityId");
+
+        return res.status(200).json({
+            success: true,
+            message: "Invitations retrieved successfully.",
+            invitations
+        });
+
+    } catch (error) {
+        return sendError(res, error, "Retrieve invitations");
+    }
+};
+
 // Remove a member from the team (leader only; the leader cannot be removed)
 export const removeMember = async (req, res) => {
     try {

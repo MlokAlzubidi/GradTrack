@@ -1,16 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
-import { getAllMockStudents } from "../../data/mockData";
-import { addNotification } from "../../utils/notifications";
-import { getTeamMemberIds, prepareMemberLeave } from "../../utils/teamInvitationRules";
+import { apiErrorMessage, fetchMyTeam, leaveTeam, MAX_TEAM_MEMBERS } from "../../services/teamApi";
 import "./MyTeam.css";
 
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
-const TEAMS_STORAGE_KEY = "gradtrack-teams";
-const STUDENT_OVERRIDES_KEY = "gradtrack-student-overrides";
-const MAX_TEAM_MEMBERS = 4;
 
 // قراءة الحساب الحالي من التبويب الحالي فقط.
 function readCurrentStudent() {
@@ -25,201 +20,70 @@ function readCurrentStudent() {
   }
 }
 
-// قراءة بيانات الفرق المشتركة.
-function readTeams() {
-  try {
-    const savedTeams = localStorage.getItem(TEAMS_STORAGE_KEY);
-
-    if (!savedTeams) {
-      return [];
-    }
-
-    const teams = JSON.parse(savedTeams);
-    return Array.isArray(teams) ? teams : [];
-  } catch {
-    return [];
-  }
-}
-
-function restoreLocalStorage(key, value) {
-  if (value === null) localStorage.removeItem(key);
-  else localStorage.setItem(key, value);
-}
-
-function loadMyTeamData() {
+// تجهيز بيانات الصفحة من الفريق اللي رجع من الباكند.
+function buildTeamData(team, error = "") {
   const student = readCurrentStudent();
 
-  if (!student?.universityId) {
-    return {
-      student: null,
-      team: null,
-      members: [],
-      teamStatus: "no-team",
-      error: "",
-    };
-  }
-
-  const teams = readTeams();
-
-  // البحث باستخدام teamId أولًا.
-  // وإذا لم يكن محفوظًا، نبحث عن الفريق الذي يحتوي على الرقم الجامعي.
-  const membershipTeams = teams.filter((item) =>
-    getTeamMemberIds(item).includes(String(student.universityId))
-  );
-  const team =
-    membershipTeams.find((item) => String(item.id) === String(student.teamId)) ||
-    membershipTeams[0] ||
-    null;
-
   if (!team) {
-    return {
-      student,
-      team: null,
-      members: [],
-      teamStatus: "no-team",
-      error: "",
-    };
+    return { student, team: null, members: [], teamStatus: "no-team", error, isLoading: false };
   }
 
-  // تحديد حالة الطالب من عضويته الفعلية داخل الفريق.
   const teamStatus =
-    String(team.leaderId) === String(student.universityId)
+    String(team.leaderId) === String(student?.universityId)
       ? "leader"
       : "member";
 
-  // أسماء الحسابات المعروفة في بيانات التجربة.
-  const allStudents = getAllMockStudents();
+  const members = team.members.map((member) => ({
+    ...member,
+    role: member.role === "leader" ? "Team Leader" : "Member",
+  }));
 
-  const savedMembers = Array.isArray(team.members)
-    ? team.members
-    : [];
-
-  // بناء قائمة موحدة للأعضاء اعتمادًا على معرفاتهم الفعلية.
-  const members = getTeamMemberIds(team).map((memberId) => {
-    const savedMember = savedMembers.find(
-      (member) =>
-        String(member.universityId || member.id) === String(memberId)
-    );
-
-    const account = allStudents.find(
-      (item) => String(item.universityId) === String(memberId)
-    );
-
-    const isLeader = String(memberId) === String(team.leaderId);
-
-    return {
-      id: memberId,
-      universityId: memberId,
-      name:
-        savedMember?.name ||
-        account?.name ||
-        (isLeader ? team.leaderName : null) ||
-        "Student",
-      role: isLeader ? "Team Leader" : "Member",
-    };
-  });
-
-  return {
-    student,
-    team,
-    members,
-    teamStatus,
-    error: "",
-  };
+  return { student, team, members, teamStatus, error, isLoading: false };
 }
 
 function MyTeam() {
-  const [teamData, setTeamData] = useState(loadMyTeamData);
+  const [teamData, setTeamData] = useState(() => ({
+    student: readCurrentStudent(),
+    team: null,
+    members: [],
+    teamStatus: readCurrentStudent()?.teamStatus || "no-team",
+    error: "",
+    isLoading: true,
+  }));
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
-  const { student, team, members, teamStatus, error } = teamData;
+  const [isLeaving, setIsLeaving] = useState(false);
+  const { team, members, teamStatus, error, isLoading } = teamData;
 
-  useEffect(() => {
-    function refreshTeam() {
-      setTeamData(loadMyTeamData());
+  const refreshTeam = useCallback(async () => {
+    try {
+      setTeamData(buildTeamData(await fetchMyTeam()));
+    } catch (requestError) {
+      setTeamData(buildTeamData(null, apiErrorMessage(requestError, "Could not load your team.")));
     }
-    window.addEventListener("storage", refreshTeam);
-    window.addEventListener("focus", refreshTeam);
-    return () => {
-      window.removeEventListener("storage", refreshTeam);
-      window.removeEventListener("focus", refreshTeam);
-    };
   }, []);
 
-  function handleLeaveTeam() {
-    const latestStudent = readCurrentStudent();
-    if (!latestStudent?.universityId || String(latestStudent.universityId) !== String(student?.universityId)) {
-      setMessageType("error");
-      setMessage("Your student session changed. Refresh the page before leaving the team.");
-      return;
-    }
+  useEffect(() => {
+    refreshTeam();
+    window.addEventListener("focus", refreshTeam);
+    return () => window.removeEventListener("focus", refreshTeam);
+  }, [refreshTeam]);
 
-    let teams;
+  async function handleLeaveTeam() {
+    if (!team) return;
+    if (!window.confirm(`Leave ${team.name || "this team"}? Your pending invitations will remain available.`)) return;
+
+    setIsLeaving(true);
     try {
-      teams = readTeams();
-    } catch {
+      await leaveTeam(team.id);
+      setTeamData(buildTeamData(null));
+      setMessageType("success");
+      setMessage(`You left ${team.name || "the team"}. Your pending invitations are still available.`);
+    } catch (requestError) {
       setMessageType("error");
-      setMessage("Could not read the saved team data. Please try again.");
-      return;
-    }
-
-    const prepared = prepareMemberLeave({ teams, student: latestStudent });
-    if (prepared.error) {
-      setMessageType("error");
-      setMessage(prepared.error);
-      return;
-    }
-
-    if (!window.confirm(`Leave ${prepared.team.name || "this team"}? Your pending invitations will remain available.`)) return;
-
-    try {
-      const rawOverrides = localStorage.getItem(STUDENT_OVERRIDES_KEY);
-      const overrides = rawOverrides ? JSON.parse(rawOverrides) : {};
-      if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
-        throw new Error("Invalid student override data.");
-      }
-
-      const updatedOverrides = {
-        ...overrides,
-        [latestStudent.universityId]: {
-          ...(overrides[latestStudent.universityId] || {}),
-          teamStatus: "no-team",
-          teamId: null,
-        },
-      };
-      const previousTeams = localStorage.getItem(TEAMS_STORAGE_KEY);
-      const previousOverrides = localStorage.getItem(STUDENT_OVERRIDES_KEY);
-      const previousSession = sessionStorage.getItem(CURRENT_STUDENT_KEY);
-
-      try {
-        localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(prepared.teams));
-        localStorage.setItem(STUDENT_OVERRIDES_KEY, JSON.stringify(updatedOverrides));
-        sessionStorage.setItem(CURRENT_STUDENT_KEY, JSON.stringify(prepared.student));
-      } catch (storageError) {
-        restoreLocalStorage(TEAMS_STORAGE_KEY, previousTeams);
-        restoreLocalStorage(STUDENT_OVERRIDES_KEY, previousOverrides);
-        if (previousSession === null) sessionStorage.removeItem(CURRENT_STUDENT_KEY);
-        else sessionStorage.setItem(CURRENT_STUDENT_KEY, previousSession);
-        throw storageError;
-      }
-
-      setTeamData(loadMyTeamData());
-      const notificationSaved = addNotification({
-        id: `team-member-left-${prepared.team.id}-${latestStudent.universityId}-${Date.now()}`,
-        recipientId: prepared.team.leaderId,
-        type: "invitation",
-        title: "Team member left",
-        message: `${latestStudent.name || "A student"} left ${prepared.team.name || "your team"}.`,
-        link: "/student/team",
-        relatedId: prepared.team.id,
-      });
-      setMessageType(notificationSaved ? "success" : "error");
-      setMessage(notificationSaved
-        ? `You left ${prepared.team.name || "the team"}. Your pending invitations are still available.`
-        : `You left ${prepared.team.name || "the team"}, but the Team Leader notification could not be saved.`);
-    } catch {
-      setMessageType("error");
-      setMessage("Could not leave the team. No membership changes were saved; please try again.");
+      setMessage(apiErrorMessage(requestError, "Could not leave the team. Please try again."));
+    } finally {
+      setIsLeaving(false);
     }
   }
 
@@ -246,7 +110,11 @@ function MyTeam() {
 
         {message && <p className={`my-team-feedback ${messageType}`} role="status">{message}</p>}
 
-        {error ? (
+        {isLoading ? (
+          <section className="my-team-details">
+            <p>Loading your team...</p>
+          </section>
+        ) : error ? (
           <section className="my-team-details">
             <h2>Unable to Load Team</h2>
             <p>{error}</p>
@@ -268,8 +136,7 @@ function MyTeam() {
             </p>
 
             <div className="my-team-actions">
-              {student?.teamStatus !== "leader" &&
-                student?.teamStatus !== "member" && (
+              {teamStatus === "no-team" && (
                   <Link
                     to="/student/create-team"
                     className="my-team-secondary-link"
@@ -315,7 +182,7 @@ function MyTeam() {
               </div>
 
               {teamStatus === "member" && (
-                <button type="button" className="my-team-leave-button" onClick={handleLeaveTeam}>
+                <button type="button" className="my-team-leave-button" onClick={handleLeaveTeam} disabled={isLeaving}>
                   <LogOut size={16} strokeWidth={2} aria-hidden="true" />
                   Leave Team
                 </button>

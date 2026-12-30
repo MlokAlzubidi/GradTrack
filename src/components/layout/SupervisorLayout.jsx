@@ -25,6 +25,7 @@ import {
 import { getSupervisorSession } from "../../utils/supervisorAuth";
 import { useAuth } from "../../context/AuthContextState.js";
 import ThemeToggle from "../common/ThemeToggle.jsx";
+import { syncNotifications } from "../../services/notificationApi";
 import "./SupervisorLayout.css";
 
 const NOTIFICATIONS_KEY = "gradtrack-notifications";
@@ -67,6 +68,26 @@ function SupervisorLayout() {
   const unreadCount = notifications.filter(
     (notification) => !notification.isRead
   ).length;
+
+  const supervisorKey = getSupervisorSession()?.id || "";
+
+  // جلب الإشعارات من الباكند عند فتح الصفحة، وكل 30 ثانية، ولما يرجع المستخدم للتبويب.
+  useEffect(() => {
+    function syncFromServer() {
+      syncNotifications(supervisorKey, { forSupervisor: true }).catch(() => {
+        // العداد بيضل يعرض آخر نسخة محفوظة إذا السيرفر مش متاح.
+      });
+    }
+
+    syncFromServer();
+    const timer = setInterval(syncFromServer, 30000);
+    window.addEventListener("focus", syncFromServer);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", syncFromServer);
+    };
+  }, [supervisorKey]);
 
   useEffect(() => {
     function refreshNotifications() {

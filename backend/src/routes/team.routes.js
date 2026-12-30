@@ -6,6 +6,7 @@ import {
     getMyTeam,
     getTeam,
     inviteMember,
+    getTeamInvitations,
     removeMember,
     leaveTeam
 } from "../controllers/team.controller.js";
@@ -44,6 +45,9 @@ router.get("/supervised", protect, authorizeRoles("supervisor"), getSupervisedTe
 
 // Get a team's information (team members and the team's supervisor)
 router.get("/:id", protect, getTeam);
+
+// List the team's pending invitations (leader only)
+router.get("/:id/invitations", protect, authorizeRoles("student"), getTeamInvitations);
 
 // Invite a student to the team (leader only)
 router.post("/:id/invitations", protect, authorizeRoles("student"), validate(inviteMemberSchema), inviteMember);

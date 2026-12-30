@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -15,6 +16,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
+import { fetchMyTeam } from "../../services/teamApi";
 import "./StudentDashboard.css";
 
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
@@ -151,6 +153,23 @@ function getDashboardData() {
 }
 
 function StudentDashboard() {
+  // نحدّث فريق الطالب من الباكند، وبعدها بنعيد حساب الداشبورد.
+  const [, setTeamSyncCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    fetchMyTeam()
+      .then(() => {
+        if (active) setTeamSyncCount((count) => count + 1);
+      })
+      .catch(() => {
+        // بنعرض البيانات المحفوظة إذا السيرفر مش متاح.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const {
     student,
     team,

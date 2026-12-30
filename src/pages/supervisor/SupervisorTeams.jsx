@@ -1,53 +1,61 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Eye,
   Search,
   UsersRound,
 } from "lucide-react";
-import { getSupervisorSession } from "../../utils/supervisorAuth";
 import {
   PROJECTS_STORAGE_KEY,
-  TEAMS_STORAGE_KEY,
   readStorageArray,
-  teamIsAssigned,
+  sameId,
 } from "../../utils/supervisorAssignments";
+import { apiErrorMessage, fetchSupervisedTeams, MAX_TEAM_MEMBERS } from "../../services/teamApi";
 import "./SupervisorTeams.css";
 
 const TEAM_STATUSES = ["Active", "Pending", "Dissolved"];
 
+function capitalize(value) {
+  const text = String(value || "active");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function SupervisorTeams() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-  const supervisor = getSupervisorSession();
+  const [teams, setTeams] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  // الفرق اللي المشرف مسؤول عنها بتيجي من الباكند.
+  useEffect(() => {
+    let active = true;
+    fetchSupervisedTeams()
+      .then((items) => {
+        if (active) setTeams(items);
+      })
+      .catch((error) => {
+        if (active) setLoadError(apiErrorMessage(error, "Could not load your teams."));
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const projects = readStorageArray(PROJECTS_STORAGE_KEY);
-
-  // هون لازم نعرض الفرق المحفوظة فعليًا، مش بيانات الديمو.
-  const assignedTeams = readStorageArray(TEAMS_STORAGE_KEY)
-    .filter((team) => teamIsAssigned(team, supervisor?.id))
-    .map((team) => {
-      const members = Array.isArray(team.members) ? team.members : [];
-      const memberIds = new Set([
-        team.leaderId,
-        ...(Array.isArray(team.memberIds) ? team.memberIds : []),
-        ...members.map((member) => member.universityId || member.id),
-      ].filter(Boolean).map(String));
-      const project = projects.find(
-        (item) => String(item.teamId) === String(team.id)
-      );
-      const leader = members.find((member) =>
-        String(member.universityId || member.id) === String(team.leaderId)
-      );
-
-      return {
-        ...team,
-        projectTitle: project?.title || team.projectTitle || "Project not registered",
-        leaderName: team.leaderName || leader?.name || "Team leader unavailable",
-        memberCount: memberIds.size,
-        capacity: team.capacity || 4,
-        status: team.status || "Active",
-      };
-    });
+  const assignedTeams = teams.map((team) => {
+    const project = projects.find((item) => sameId(item.teamId, team.id));
+    return {
+      ...team,
+      projectTitle: project?.title || "Project not registered",
+      memberCount: team.members.length,
+      capacity: MAX_TEAM_MEMBERS,
+      status: capitalize(team.status),
+    };
+  });
   const query = searchTerm.trim().toLowerCase();
   const filteredTeams = assignedTeams.filter((team) => {
     const matchesSearch = [
@@ -125,7 +133,16 @@ function SupervisorTeams() {
           </label>
         </div>
 
-        {filteredTeams.length === 0 ? (
+        {isLoading ? (
+          <div className="supervisor-teams-empty">
+            <p>Loading teams...</p>
+          </div>
+        ) : loadError ? (
+          <div className="supervisor-teams-empty">
+            <h3>Unable to load teams</h3>
+            <p>{loadError}</p>
+          </div>
+        ) : filteredTeams.length === 0 ? (
           <div className="supervisor-teams-empty">
             <div className="supervisor-teams-empty-icon">
               <UsersRound size={28} />

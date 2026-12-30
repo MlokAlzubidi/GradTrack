@@ -266,6 +266,9 @@
 
 .team-task-file-link {
   flex-shrink: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
   padding: 8px 10px;
   border: 1px solid #d5e0d2;
   border-radius: 8px;
