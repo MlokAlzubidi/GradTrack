@@ -68,11 +68,6 @@ const userSchema = new mongoose.Schema(
             default: true
         },
 
-        acceptingSupervision: {
-            type: Boolean,
-            default: false
-        },
-
         tokenVersion: {
             type: Number,
             default: 0

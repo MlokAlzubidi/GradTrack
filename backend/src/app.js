@@ -27,7 +27,6 @@ const createApp = () => {
     app.use("/api/users", userRoutes);
     app.use("/api/teams", teamRoutes);
     app.use("/api/invitations", invitationRoutes);
-
     // Health Check
     app.get("/", (req, res) => {
         res.status(200).json({
