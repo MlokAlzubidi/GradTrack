@@ -271,7 +271,14 @@ export const respondToSupervisorRequest = async (req, res) => {
 
         await project.save();
 
-        const team = await Team.findById(project.team);
+if (req.body.decision === "accepted") {
+    await Team.updateOne(
+        { _id: project.team, status: "active" },
+        { supervisor: req.user.userId }
+    );
+}
+
+const team = await Team.findById(project.team);
 
         if (team) {
             await notify({
