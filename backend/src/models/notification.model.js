@@ -45,8 +45,15 @@ const notificationSchema = new mongoose.Schema(
                 "submission_reviewed",
                 "submission_revision_requested",
                 "team_created",
+                "team_invitation",
+                "team_invitation_declined",
                 "team_member_joined",
                 "team_member_removed",
+                "team_leader_changed",
+                "project_supervisor_requested",
+                "project_supervisor_decided",
+                "proposal_uploaded",
+                "proposal_reviewed",
                 "general"
             ],
             required: true
@@ -67,7 +74,7 @@ const notificationSchema = new mongoose.Schema(
         relatedEntity: {
             model: {
                 type: String,
-                enum: ["Task", "Submission", "Team"],
+            enum: ["Task", "Submission", "Team", "Project", "Proposal"],
                 default: null
             },
 

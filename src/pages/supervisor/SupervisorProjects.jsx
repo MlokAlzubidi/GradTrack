@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FolderKanban,
   Search,
@@ -11,28 +11,8 @@ import {
   LayoutList,
 } from "lucide-react";
 import "./SupervisorProjects.css";
-import { getSupervisorSession } from "../../utils/supervisorAuth";
-import { filterAssignedProjects } from "../../utils/supervisorAssignments";
-
-const PROJECTS_KEY = "gradtrack-projects";
-const TEAMS_KEY = "gradtrack-teams";
-
-function readArray(key) {
-  try {
-    const value = localStorage.getItem(key);
-    const parsed = value ? JSON.parse(value) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function loadProjectsData() {
-  return {
-    projects: filterAssignedProjects(readArray(PROJECTS_KEY), getSupervisorSession()?.id),
-    teams: readArray(TEAMS_KEY),
-  };
-}
+import { apiErrorMessage } from "../../services/teamApi";
+import { fetchSupervisedProjects } from "../../services/projectApi";
 
 function formatDate(value) {
   if (!value) return "Date unavailable";
@@ -61,6 +41,10 @@ function getTeamDetails(project, teams) {
       leaderName: "Not specified",
       memberCount: 0,
     };
+  }
+
+  if (typeof team.memberCount === "number") {
+    return { name: team.name || project.teamName || "Unnamed Team", leaderName: team.leaderName || "Not specified", memberCount: team.memberCount };
   }
 
   const members = Array.isArray(team.members) ? team.members : [];
@@ -102,30 +86,23 @@ function statusClass(status) {
 }
 
 function SupervisorProjects() {
-  const [data, setData] = useState(loadProjectsData);
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
 
-  useEffect(() => {
-    function refreshProjects() {
-      setData(loadProjectsData());
-    }
-
-    window.addEventListener("storage", refreshProjects);
-    window.addEventListener("focus", refreshProjects);
-
-    return () => {
-      window.removeEventListener("storage", refreshProjects);
-      window.removeEventListener("focus", refreshProjects);
-    };
+  const refreshProjects = useCallback(async () => {
+    setError("");
+    try {
+      const received = await fetchSupervisedProjects();
+      setProjects(received.map((project) => ({ ...project, teamDetails: getTeamDetails(project, project.team ? [project.team] : []) })));
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError, "Could not load assigned projects."));
+    } finally { setLoading(false); }
   }, []);
 
-  const projects = useMemo(() => {
-    return data.projects.map((project) => ({
-      ...project,
-      teamDetails: getTeamDetails(project, data.teams),
-    }));
-  }, [data]);
+  useEffect(() => { refreshProjects(); }, [refreshProjects]);
 
   const statuses = useMemo(() => {
     return [
@@ -196,6 +173,8 @@ function SupervisorProjects() {
         className="supervisor-projects-stats"
         aria-label="Project statistics"
       >
+        {loading && <p role="status">Loading assigned projects…</p>}
+        {error && <p role="alert">{error}</p>}
         <article className="supervisor-project-stat">
           <div className="supervisor-project-stat-icon green">
             <FolderKanban size={21} />

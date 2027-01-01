@@ -4,6 +4,7 @@ import { teamNotifier } from "../services/teamNotification.service.js";
 import Team, { MAX_TEAM_SIZE } from "../models/team.model.js";
 import Invitation from "../models/invitation.model.js";
 import User from "../models/user.model.js";
+import { createNotification } from "../services/notification.service.js";
 
 const USER_FIELDS = "fullName email universityId staffId role";
 const DUPLICATE_KEY = 11000;
@@ -34,6 +35,14 @@ const sendError = (res, error, context) => {
 const checkId = (id, label) => {
     if (!mongoose.isValidObjectId(id)) {
         throw new SupervisorTeamError(400, `Invalid ${label} ID.`);
+    }
+};
+
+const notify = async (data) => {
+    try {
+        await createNotification(data);
+    } catch (error) {
+        console.error("Supervisor team notification failed:", error.message);
     }
 };
 
@@ -120,6 +129,16 @@ export const addMember = async (req, res) => {
         await populated(updated);
         await teamNotifier.addedBySupervisor({ team: updated, studentId: student._id, studentName: student.fullName, senderId: req.user.userId });
 
+        await notify({
+            recipient: student._id,
+            sender: req.user.userId,
+            source: "user",
+            type: "team_member_joined",
+            title: "Added to a team",
+            message: `Your supervisor added you to ${team.name}.`,
+            relatedEntity: { model: "Team", id: team._id }
+        });
+
         return res.status(200).json({
             success: true,
             message: "Student added to the team.",
@@ -155,6 +174,16 @@ export const removeMember = async (req, res) => {
         await populated(updated);
         await teamNotifier.memberRemoved({ team: updated, removedId: req.params.userId, senderId: req.user.userId });
 
+        await notify({
+            recipient: req.params.userId,
+            sender: req.user.userId,
+            source: "user",
+            type: "team_member_removed",
+            title: "Removed from team",
+            message: `Your supervisor removed you from ${team.name}.`,
+            relatedEntity: { model: "Team", id: team._id }
+        });
+
         return res.status(200).json({
             success: true,
             message: "Member removed successfully.",
@@ -189,6 +218,27 @@ export const changeLeader = async (req, res) => {
         if (!updated) {
             throw new SupervisorTeamError(404, "This student is not a member of the team.");
         }
+
+        await Promise.all([
+            notify({
+                recipient: team.leader,
+                sender: req.user.userId,
+                source: "user",
+                type: "team_leader_changed",
+                title: "Team leader changed",
+                message: `You are no longer the leader of ${team.name}.`,
+                relatedEntity: { model: "Team", id: team._id }
+            }),
+            notify({
+                recipient: userId,
+                sender: req.user.userId,
+                source: "user",
+                type: "team_leader_changed",
+                title: "You are the new team leader",
+                message: `Your supervisor appointed you as leader of ${team.name}.`,
+                relatedEntity: { model: "Team", id: team._id }
+            })
+        ]);
 
         await populated(updated);
         const newLeader = updated.members.find((member) => String(member._id) === String(userId));

@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
 import { Link } from "react-router-dom";
 import {
@@ -13,174 +13,16 @@ import {
   ArrowRight,
   FileCheck2,
 } from "lucide-react";
-import {
-  notifyAssignedSupervisorOfProposal,
-  PROPOSALS_STORAGE_KEY,
-  PROPOSALS_UPDATED_EVENT,
-  sameId,
-} from "../../utils/supervisorAssignments";
+import { useAuth } from "../../context/AuthContextState.js";
+import { fetchMyTeam } from "../../services/teamApi";
+import { fetchMyProject } from "../../services/projectApi";
+import { downloadProposal, fetchProposalVersions, uploadProposal } from "../../services/proposalApi";
 import "./SubmitProposal.css";
 
-const CURRENT_STUDENT_KEY = "gradtrack-current-student";
-const TEAMS_STORAGE_KEY = "gradtrack-teams";
-const PROJECTS_STORAGE_KEY = "gradtrack-projects";
-const MAX_FILE_SIZE = 500 * 1024;
-
-// قراءة الحساب الحالي من التبويب الحالي فقط.
-function readCurrentStudent() {
-  try {
-    const savedStudent = sessionStorage.getItem(
-      CURRENT_STUDENT_KEY
-    );
-
-    return savedStudent ? JSON.parse(savedStudent) : null;
-  } catch {
-    return null;
-  }
-}
-
-// قراءة البيانات المحفوظة بأمان.
-function readLocalData(key, fallback) {
-  try {
-    const savedValue = localStorage.getItem(key);
-
-    return savedValue === null
-      ? fallback
-      : JSON.parse(savedValue);
-  } catch {
-    return fallback;
-  }
-}
-
-// تحديد الطالب والفريق والمشروع والمقترح الحالي.
-function loadProposalPageData() {
-  const student = readCurrentStudent();
-  const teams = readLocalData(TEAMS_STORAGE_KEY, []);
-  const projects = readLocalData(PROJECTS_STORAGE_KEY, []);
-  const proposals = readLocalData(PROPOSALS_STORAGE_KEY, []);
-
-  const safeTeams = Array.isArray(teams) ? teams : [];
-  const safeProjects = Array.isArray(projects) ? projects : [];
-  const safeProposals = Array.isArray(proposals) ? proposals : [];
-
-  if (!student?.universityId) {
-    return {
-      student: null,
-      team: null,
-      project: null,
-      proposal: null,
-      teamStatus: "no-team",
-      isLeader: false,
-    };
-  }
-
-  let team = null;
-
-  if (student.teamId) {
-    team =
-      safeTeams.find(
-        (item) => sameId(item.id, student.teamId)
-      ) || null;
-  }
-
-  if (!team) {
-    team =
-      safeTeams.find((item) => {
-        const memberIds = [
-          item.leaderId,
-          ...(Array.isArray(item.memberIds)
-            ? item.memberIds
-            : []),
-          ...(Array.isArray(item.members)
-            ? item.members.map(
-                (member) =>
-                  member.universityId || member.id
-              )
-            : []),
-        ].filter(Boolean);
-
-        return memberIds.some(
-          (id) =>
-            String(id) === String(student.universityId)
-        );
-      }) || null;
-  }
-
-  const isLeader =
-    Boolean(team) &&
-    String(team.leaderId) ===
-      String(student.universityId);
-
-  const teamStatus = team
-    ? isLeader
-      ? "leader"
-      : "member"
-    : student.teamStatus || "no-team";
-
-  const project = team
-    ? safeProjects.find(
-        (item) => sameId(item.teamId, team.id)
-      ) || null
-    : null;
-
-  const proposal = team
-    ? safeProposals.find(
-        (item) => sameId(item.teamId, team.id)
-      ) || null
-    : null;
-
-  return {
-    student,
-    team,
-    project,
-    proposal,
-    teamStatus,
-    isLeader,
-  };
-}
-
-// تحويل محتوى الملف إلى Data URL لحفظه في تجربة المتصفح.
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => resolve(reader.result);
-
-    reader.onerror = () => {
-      reject(new Error("Could not read the selected file."));
-    };
-
-    reader.readAsDataURL(file);
-  });
-}
-
-function formatDate(dateString) {
-  if (!dateString) return "Not available";
-
-  const date = new Date(dateString);
-
-  if (Number.isNaN(date.getTime())) {
-    return dateString;
-  }
-
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
-}
-
-function getStatusClass(status) {
-  return (status || "Pending Review")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
 function SubmitProposal() {
-  const [pageData, setPageData] = useState(
-    loadProposalPageData
-  );
+  const { user } = useAuth();
+  const [pageData, setPageData] = useState({ student: user, team: null, project: null, proposal: null, teamStatus: "no-team", isLeader: false });
+  const [isLoading, setIsLoading] = useState(true);
 
   const [proposalFile, setProposalFile] = useState(null);
   const [notes, setNotes] = useState("");
@@ -190,13 +32,32 @@ function SubmitProposal() {
   const [fileInputKey, setFileInputKey] = useState(0);
 
   const {
-    student,
     team,
     project,
     proposal,
     teamStatus,
     isLeader,
   } = pageData;
+  const canSubmitProposal = !proposal || proposal.backendStatus === "revision_requested";
+
+  useEffect(() => {
+    let current = true;
+    async function loadProposalData() {
+      setIsLoading(true);
+      try {
+        const team = await fetchMyTeam();
+        const project = team ? await fetchMyProject() : null;
+        const versions = project ? await fetchProposalVersions(project) : [];
+        if (!current) return;
+        const leader = Boolean(team && String(team.leaderUserId) === String(user?._id));
+        setPageData({ student: user, team, project, proposal: versions[0] || null, teamStatus: !team ? "no-team" : leader ? "leader" : "member", isLeader: leader });
+      } catch (error) {
+        if (current) showMessage(error.response?.data?.message || "Could not load proposal information.", "error");
+      } finally { if (current) setIsLoading(false); }
+    }
+    loadProposalData();
+    return () => { current = false; };
+  }, [user]);
 
   function showMessage(text, type = "info") {
     setMessage(text);
@@ -207,156 +68,35 @@ function SubmitProposal() {
     event.preventDefault();
     setMessage("");
 
-    if (!student?.universityId || !team) {
-      showMessage(
-        "Please sign in and make sure you belong to a team.",
-        "error"
-      );
+    if (!team || !isLeader || !project) {
+      showMessage("An active team, registered project, and Team Leader account are required.", "error");
       return;
     }
-
-    if (!isLeader) {
-      showMessage(
-        "Only the Team Leader can submit the proposal.",
-        "error"
-      );
-      return;
-    }
-
-    if (!project) {
-      showMessage(
-        "Please register your project before submitting a proposal.",
-        "error"
-      );
-      return;
-    }
-
     if (!proposalFile) {
-      showMessage(
-        "Please select your proposal document first.",
-        "error"
-      );
+      showMessage("Please select your proposal document first.", "error");
       return;
     }
-
-    const allowedExtensions = ["pdf", "doc", "docx"];
-    const extension =
-      proposalFile.name.split(".").pop()?.toLowerCase() || "";
-
-    if (!allowedExtensions.includes(extension)) {
-      showMessage(
-        "Please choose a PDF, DOC, or DOCX document.",
-        "error"
-      );
+    const extension = proposalFile.name.split(".").pop()?.toLowerCase() || "";
+    if (!["pdf", "doc", "docx"].includes(extension)) {
+      showMessage("Please choose a PDF, DOC, or DOCX document.", "error");
       return;
     }
-
-    if (proposalFile.size > MAX_FILE_SIZE) {
-      showMessage(
-        "Files must be 500 KB or smaller. Please select a smaller document.",
-        "error"
-      );
+    if (proposalFile.size > 20 * 1024 * 1024) {
+      showMessage("Files must be 20 MB or smaller.", "error");
       return;
     }
-
     setIsSubmitting(true);
-
     try {
-      const fileData = await readFileAsDataUrl(proposalFile);
-
-      const savedProposals = readLocalData(
-        PROPOSALS_STORAGE_KEY,
-        []
-      );
-
-      if (!Array.isArray(savedProposals)) {
-        throw new Error("Invalid saved proposal data.");
-      }
-
-      const existingProposal = savedProposals.find(
-        (item) => sameId(item.teamId, team.id)
-      );
-
-      const now = new Date().toISOString();
-
-      const updatedProposal = {
-        id: existingProposal?.id || `proposal-${team.id}`,
-        teamId: team.id,
-        teamName: team.name,
-        projectId: project.id,
-        projectTitle: project.title,
-        projectDomain: project.domain,
-        projectDescription: project.description,
-
-        submittedBy: student.universityId,
-        submittedByName: student.name || "Team Leader",
-
-        fileName: proposalFile.name,
-        fileType:
-          proposalFile.type || "application/octet-stream",
-        fileSize: proposalFile.size,
-        fileData,
-
-        notes: notes.trim(),
-
-        status: "Pending Review",
-        supervisorFeedback: "",
-        submittedAt: now,
-
-        revisionNumber: existingProposal
-          ? (Number(existingProposal.revisionNumber) || 1) + 1
-          : 1,
-
-        createdAt: existingProposal?.createdAt || now,
-        updatedAt: now,
-      };
-
-      const updatedProposals = existingProposal
-        ? savedProposals.map((item) =>
-          sameId(item.teamId, team.id)
-              ? updatedProposal
-              : item
-          )
-        : [...savedProposals, updatedProposal];
-
-      localStorage.setItem(
-        PROPOSALS_STORAGE_KEY,
-        JSON.stringify(updatedProposals)
-      );
-
-      window.dispatchEvent(new Event(PROPOSALS_UPDATED_EVENT));
-      const notificationResult =
-        notifyAssignedSupervisorOfProposal(updatedProposal);
-
-      setPageData((currentData) => ({
-        ...currentData,
-        proposal: updatedProposal,
-      }));
-
+      const savedProposal = await uploadProposal(project, proposalFile, notes.trim());
+      setPageData((current) => ({ ...current, proposal: savedProposal }));
       setProposalFile(null);
       setNotes("");
-      setFileInputKey((currentKey) => currentKey + 1);
-
-      const savedMessage = existingProposal
-        ? "Updated proposal saved successfully."
-        : "Proposal submitted successfully.";
-
-      showMessage(
-        notificationResult.assignmentPending
-          ? `${savedMessage} It will be sent for supervisor review after the assignment is accepted.`
-          : notificationResult.notified
-          ? `${savedMessage} It is now pending supervisor review. The supervisor has been notified.`
-          : `${savedMessage} It is pending supervisor review, but the supervisor notification could not be stored.`,
-        "success"
-      );
-    } catch {
-      showMessage(
-        "Could not save the proposal in this browser. Try a smaller file.",
-        "error"
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+      setFileInputKey((key) => key + 1);
+      showMessage("Proposal submitted successfully. It is pending supervisor review.", "success");
+    } catch (error) {
+      showMessage(error.response?.data?.message || "Could not upload the proposal. Please try again.", "error");
+    } finally { setIsSubmitting(false); }
+    return;
   }
 
   return (
@@ -386,7 +126,7 @@ function SubmitProposal() {
           </div>
         </header>
 
-        {!team ? (
+        {isLoading ? <section className="submit-proposal-card proposal-empty-card" role="status">Loading project information…</section> : !team ? (
           <section className="submit-proposal-card proposal-empty-card">
             <div className="proposal-empty-icon">
               <UsersRound size={25} />
@@ -614,15 +354,11 @@ function SubmitProposal() {
                       )}
                     </div>
 
-                    {proposal.fileData && (
-                      <a
-                        href={proposal.fileData}
-                        download={proposal.fileName}
-                        className="submit-proposal-download"
-                      >
+                    {proposal.apiId && (
+                      <button type="button" onClick={() => downloadProposal(project.id, proposal.apiId, proposal.fileName)} className="submit-proposal-download">
                         <Download size={15} />
                         Download
-                      </a>
+                      </button>
                     )}
                   </div>
 
@@ -678,7 +414,7 @@ function SubmitProposal() {
 
                   <p>
                     Accepted formats: PDF, DOC, and DOCX.
-                    Maximum file size: 500 KB.
+                    Maximum file size: 20 MB.
                   </p>
                 </div>
               </div>
@@ -718,7 +454,7 @@ function SubmitProposal() {
                   </div>
 
                   <span className="submit-proposal-hint">
-                    PDF, DOC, DOCX · Maximum 500 KB
+                    PDF, DOC, DOCX Â· Maximum 20 MB
                   </span>
                 </div>
 
@@ -765,10 +501,11 @@ function SubmitProposal() {
                   </span>
                 </div>
 
+                {proposal && !canSubmitProposal && <p className="submit-proposal-hint" role="status">A new version can be submitted after the supervisor requests changes.</p>}
                 <button
                   type="submit"
                   className="submit-proposal-submit-button"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !canSubmitProposal}
                 >
                   {isSubmitting ? (
                     <>

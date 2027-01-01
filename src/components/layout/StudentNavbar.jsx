@@ -14,9 +14,6 @@ import ThemeToggle from "../common/ThemeToggle.jsx";
 import { syncNotifications } from "../../services/notificationApi";
 import "./StudentNavbar.css";
 
-const NOTIFICATIONS_STORAGE_KEY = "gradtrack-notifications";
-const CURRENT_STUDENT_KEY = "gradtrack-current-student";
-
 const navigationByTeamStatus = {
   "no-team": {
     team: [
@@ -68,37 +65,6 @@ const navigationByTeamStatus = {
     ],
   },
 };
-
-function getUnreadNotificationsCount() {
-  try {
-    const savedStudent = sessionStorage.getItem(
-      CURRENT_STUDENT_KEY
-    );
-
-    const student = savedStudent
-      ? JSON.parse(savedStudent)
-      : null;
-
-    if (!student?.universityId) return 0;
-
-    const saved = localStorage.getItem(
-      NOTIFICATIONS_STORAGE_KEY
-    );
-
-    const notifications = saved ? JSON.parse(saved) : [];
-
-    if (!Array.isArray(notifications)) return 0;
-
-    return notifications.filter(
-      (notification) =>
-        String(notification.recipientId) ===
-          String(student.universityId) &&
-        notification.isRead !== true
-    ).length;
-  } catch {
-    return 0;
-  }
-}
 
 function NavigationLink({ item, onNavigate }) {
   return (
@@ -170,29 +136,24 @@ function StudentNavbar({ teamStatus = "no-team" }) {
   const [openGroup, setOpenGroup] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [unreadCount, setUnreadCount] = useState(
-    getUnreadNotificationsCount
-  );
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    function syncUnreadCount() {
-      setUnreadCount(getUnreadNotificationsCount());
+    function syncUnreadCount(event) {
+      if (event.detail) {
+        setUnreadCount(event.detail.filter((item) => !item.isRead).length);
+      }
+    }
+    function handleRead(event) {
+      if (event.detail?.isRead) setUnreadCount((count) => Math.max(0, count - 1));
     }
 
-    syncUnreadCount();
-
-    window.addEventListener("storage", syncUnreadCount);
-    window.addEventListener(
-      "gradtrack-notifications-updated",
-      syncUnreadCount
-    );
+    window.addEventListener("gradtrack-notifications-updated", syncUnreadCount);
+    window.addEventListener("gradtrack-notification-read", handleRead);
 
     return () => {
-      window.removeEventListener("storage", syncUnreadCount);
-      window.removeEventListener(
-        "gradtrack-notifications-updated",
-        syncUnreadCount
-      );
+      window.removeEventListener("gradtrack-notifications-updated", syncUnreadCount);
+      window.removeEventListener("gradtrack-notification-read", handleRead);
     };
   }, []);
 

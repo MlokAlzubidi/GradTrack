@@ -1,27 +1,28 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
 import { apiErrorMessage } from "../../services/teamApi";
-import { createTask, deleteTask, syncStudentTasks, updateTask } from "../../services/taskApi";
+import {
+  createTask,
+  deleteTask,
+  syncStudentTasks,
+  updateTask,
+} from "../../services/taskApi";
 import "./ManageTasks.css";
 
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
 
-// قراءة الحساب الحالي من التبويب الحالي فقط.
 function getCurrentStudent() {
   try {
-    const savedStudent = sessionStorage.getItem(
-      CURRENT_STUDENT_KEY
-    );
-
+    const savedStudent = sessionStorage.getItem(CURRENT_STUDENT_KEY);
     return savedStudent ? JSON.parse(savedStudent) : null;
   } catch {
     return null;
   }
 }
 
-// تجهيز أعضاء الفريق الفعليين من الباكند.
 function getTeamMembers(team, currentStudent) {
   if (!team) return [];
 
@@ -44,6 +45,7 @@ function todayInput() {
 
 function ManageTasks() {
   const currentStudent = getCurrentStudent();
+
   const [currentTeam, setCurrentTeam] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -57,19 +59,18 @@ function ManageTasks() {
       String(currentTeam.leaderId) === String(currentStudentId)
   );
 
-  const teamMembers = getTeamMembers(
-    currentTeam,
-    currentStudent
-  );
+  const teamMembers = getTeamMembers(currentTeam, currentStudent);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [requiresSupervisorReview, setRequiresSupervisorReview] =
+    useState(false);
+
   const [message, setMessage] = useState("");
   const [editingTaskId, setEditingTaskId] = useState(null);
 
-  // تحميل الفريق ومهامه من الباكند.
   const refreshTasks = useCallback(async () => {
     try {
       const result = await syncStudentTasks();
@@ -92,26 +93,19 @@ function ManageTasks() {
     setDescription("");
     setAssigneeId("");
     setDueDate("");
+    setRequiresSupervisorReview(false);
   }
 
-  // إنشاء مهمة جديدة أو تعديل مهمة موجودة.
   async function handleSubmit(event) {
     event.preventDefault();
     setMessage("");
 
     if (!currentTeam || !isLeader) {
-      setMessage(
-        "Only the Team Leader can create or edit team tasks."
-      );
+      setMessage("Only the Team Leader can create or edit team tasks.");
       return;
     }
 
-    if (
-      !title.trim() ||
-      !description.trim() ||
-      !assigneeId ||
-      !dueDate
-    ) {
+    if (!title.trim() || !description.trim() || !assigneeId || !dueDate) {
       setMessage("Please complete all fields.");
       return;
     }
@@ -126,19 +120,17 @@ function ManageTasks() {
       return;
     }
 
-    // التأكد من أن الشخص المختار عضو حالي في الفريق.
     const assignee = teamMembers.find(
       (member) => String(member.id) === String(assigneeId)
     );
 
     if (!assignee) {
-      setMessage(
-        "Please select a current member of your team."
-      );
+      setMessage("Please select a current member of your team.");
       return;
     }
 
     const isEditing = editingTaskId !== null;
+
     setIsSaving(true);
 
     try {
@@ -147,6 +139,7 @@ function ManageTasks() {
           title: title.trim(),
           description: description.trim(),
           dueDate,
+          requiresSupervisorReview,
         });
       } else {
         await createTask({
@@ -155,24 +148,27 @@ function ManageTasks() {
           teamId: currentTeam.id,
           assigneeUserId: assignee.userId,
           dueDate,
+          requiresSupervisorReview,
         });
       }
 
       resetForm();
       await refreshTasks();
+
       setMessage(
         isEditing
           ? "Task updated successfully."
           : "Task created and saved for your team."
       );
     } catch (error) {
-      setMessage(apiErrorMessage(error, "Could not save the task. Please try again."));
+      setMessage(
+        apiErrorMessage(error, "Could not save the task. Please try again.")
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
-  // تعبئة النموذج ببيانات المهمة المطلوب تعديلها.
   function handleEdit(task) {
     if (!isLeader || task.teamId !== currentTeam?.id) {
       setMessage("You cannot edit this task.");
@@ -184,17 +180,18 @@ function ManageTasks() {
     setDescription(task.description || "");
     setAssigneeId(String(task.assigneeId || ""));
     setDueDate(task.dueDate || "");
+    setRequiresSupervisorReview(
+      task.requiresSupervisorReview === true
+    );
+
     setMessage("");
 
-    document
-      .querySelector(".manage-tasks-form-card")
-      ?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+    document.querySelector(".manage-tasks-form-card")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
   }
 
-  // حذف المهمة بعد تأكيد القائد.
   async function handleRemoveTask(task) {
     setMessage("");
 
@@ -214,33 +211,34 @@ function ManageTasks() {
     if (!confirmed) return;
 
     setIsSaving(true);
+
     try {
       await deleteTask(task.id);
 
-      // إذا كانت المهمة قيد التعديل، إعادة النموذج لوضع الإنشاء.
-      if (editingTaskId === task.id) resetForm();
+      if (editingTaskId === task.id) {
+        resetForm();
+      }
 
       await refreshTasks();
       setMessage(`"${task.title}" was removed successfully.`);
     } catch (error) {
-      setMessage(apiErrorMessage(error, "Could not remove the task. Please try again."));
+      setMessage(
+        apiErrorMessage(error, "Could not remove the task. Please try again.")
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
-  // إلغاء التعديل وإعادة النموذج إلى وضع الإنشاء.
   function handleCancelEdit() {
     resetForm();
     setMessage("");
   }
 
-  // عرض اسم الشخص المكلّف بالمهمة.
   function getAssigneeName(task) {
     return (
       teamMembers.find(
-        (member) =>
-          String(member.id) === String(task.assigneeId)
+        (member) => String(member.id) === String(task.assigneeId)
       )?.name ||
       task.assigneeName ||
       "Team Member"
@@ -259,9 +257,7 @@ function ManageTasks() {
 
       <main className="manage-tasks-content">
         <header className="manage-tasks-header">
-          <p className="manage-tasks-eyebrow">
-            TEAM MANAGEMENT
-          </p>
+          <p className="manage-tasks-eyebrow">TEAM MANAGEMENT</p>
 
           <h1>Manage Tasks</h1>
 
@@ -279,11 +275,14 @@ function ManageTasks() {
         ) : !currentTeam ? (
           <section className="manage-tasks-form-card">
             <h2>No Team Found</h2>
-            {message && <p className="manage-tasks-message" role="status">{message}</p>}
 
-            <p>
-              Create or join a team before managing its tasks.
-            </p>
+            {message && (
+              <p className="manage-tasks-message" role="status">
+                {message}
+              </p>
+            )}
+
+            <p>Create or join a team before managing its tasks.</p>
 
             <Link to="/student/create-team">
               Go to Create Team →
@@ -294,9 +293,8 @@ function ManageTasks() {
             <h2>Team Leader Access Required</h2>
 
             <p>
-              Only your Team Leader can create, assign, edit, or
-              remove tasks. You can view your personal tasks and
-              shared team tasks.
+              Only your Team Leader can create, assign, edit, or remove tasks.
+              You can view your personal tasks and shared team tasks.
             </p>
 
             <Link to="/student/tasks">
@@ -318,18 +316,14 @@ function ManageTasks() {
 
               <form onSubmit={handleSubmit}>
                 <div className="manage-tasks-field">
-                  <label htmlFor="taskTitle">
-                    Task Title
-                  </label>
+                  <label htmlFor="taskTitle">Task Title</label>
 
                   <input
                     id="taskTitle"
                     name="taskTitle"
                     type="text"
                     value={title}
-                    onChange={(event) =>
-                      setTitle(event.target.value)
-                    }
+                    onChange={(event) => setTitle(event.target.value)}
                     placeholder="e.g. Prepare project documentation"
                     maxLength={100}
                     required
@@ -337,17 +331,13 @@ function ManageTasks() {
                 </div>
 
                 <div className="manage-tasks-field">
-                  <label htmlFor="taskDescription">
-                    Description
-                  </label>
+                  <label htmlFor="taskDescription">Description</label>
 
                   <textarea
                     id="taskDescription"
                     name="taskDescription"
                     value={description}
-                    onChange={(event) =>
-                      setDescription(event.target.value)
-                    }
+                    onChange={(event) => setDescription(event.target.value)}
                     placeholder="Describe what needs to be completed"
                     rows={4}
                     maxLength={2000}
@@ -357,29 +347,20 @@ function ManageTasks() {
 
                 <div className="manage-tasks-form-row">
                   <div className="manage-tasks-field">
-                    <label htmlFor="taskAssignee">
-                      Assign To
-                    </label>
+                    <label htmlFor="taskAssignee">Assign To</label>
 
                     <select
                       id="taskAssignee"
                       name="taskAssignee"
                       value={assigneeId}
-                      onChange={(event) =>
-                        setAssigneeId(event.target.value)
-                      }
+                      onChange={(event) => setAssigneeId(event.target.value)}
                       disabled={editingTaskId !== null}
                       required
                     >
-                      <option value="">
-                        Select a team member
-                      </option>
+                      <option value="">Select a team member</option>
 
                       {teamMembers.map((member) => (
-                        <option
-                          key={member.id}
-                          value={member.id}
-                        >
+                        <option key={member.id} value={member.id}>
                           {member.name}
                         </option>
                       ))}
@@ -387,22 +368,47 @@ function ManageTasks() {
                   </div>
 
                   <div className="manage-tasks-field">
-                    <label htmlFor="taskDueDate">
-                      Due Date
-                    </label>
+                    <label htmlFor="taskDueDate">Due Date</label>
 
                     <input
                       id="taskDueDate"
                       name="taskDueDate"
                       type="date"
                       value={dueDate}
-                      onChange={(event) =>
-                        setDueDate(event.target.value)
-                      }
+                      onChange={(event) => setDueDate(event.target.value)}
                       min={todayInput()}
                       required
                     />
                   </div>
+                </div>
+
+                <div className="manage-tasks-field">
+                  <label
+                    htmlFor="requiresSupervisorReview"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <input
+                      id="requiresSupervisorReview"
+                      name="requiresSupervisorReview"
+                      type="checkbox"
+                      checked={requiresSupervisorReview}
+                      onChange={(event) =>
+                        setRequiresSupervisorReview(event.target.checked)
+                      }
+                      style={{
+                        width: "16px",
+                        height: "16px",
+                        cursor: "pointer",
+                      }}
+                    />
+
+                    Requires Supervisor Review
+                  </label>
                 </div>
 
                 <div className="manage-tasks-form-actions">
@@ -411,9 +417,7 @@ function ManageTasks() {
                     className="manage-tasks-submit"
                     disabled={isSaving}
                   >
-                    {editingTaskId !== null
-                      ? "Save Changes"
-                      : "Create Task"}
+                    {editingTaskId !== null ? "Save Changes" : "Create Task"}
                   </button>
 
                   {editingTaskId !== null && (
@@ -421,6 +425,7 @@ function ManageTasks() {
                       type="button"
                       className="manage-tasks-cancel"
                       onClick={handleCancelEdit}
+                      disabled={isSaving}
                     >
                       Cancel
                     </button>
@@ -444,8 +449,7 @@ function ManageTasks() {
                 <h2>Team Tasks</h2>
 
                 <span>
-                  {tasks.length}{" "}
-                  {tasks.length === 1 ? "task" : "tasks"}
+                  {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
                 </span>
               </div>
 
@@ -454,8 +458,7 @@ function ManageTasks() {
                   <h3>No tasks yet</h3>
 
                   <p>
-                    Create the first task for your team using
-                    the form above.
+                    Create the first task for your team using the form above.
                   </p>
                 </div>
               ) : (
@@ -522,7 +525,6 @@ function ManageTasks() {
             </section>
           </>
         )}
-
       </main>
     </div>
   );

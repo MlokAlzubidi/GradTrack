@@ -15,33 +15,8 @@ import {
   ClipboardList,
   AlertCircle,
 } from "lucide-react";
-import { getSupervisorSession } from "../../utils/supervisorAuth";
-import { pushNotificationReads } from "../../services/notificationApi";
+import { fetchNotifications, markAllNotificationsAsRead, markNotificationAsRead } from "../../services/notificationApi";
 import "./SupervisorNotifications.css";
-
-const NOTIFICATIONS_KEY = "gradtrack-notifications";
-
-function readNotifications() {
-  try {
-    const saved = localStorage.getItem(NOTIFICATIONS_KEY);
-    const parsed = saved ? JSON.parse(saved) : [];
-
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function loadSupervisorNotifications() {
-  const supervisor = getSupervisorSession();
-
-  if (!supervisor?.id) return [];
-
-  return readNotifications().filter(
-    (notification) =>
-      String(notification.recipientId) === String(supervisor.id)
-  );
-}
 
 function formatDate(value) {
   if (!value) return "Date unavailable";
@@ -64,6 +39,7 @@ function formatDate(value) {
 function getNotificationIcon(type) {
   switch (type) {
     case "proposal":
+    case "project":
       return FileCheck2;
     case "task":
       return ClipboardList;
@@ -104,9 +80,8 @@ function getNotificationLink(notification) {
 function SupervisorNotifications() {
   const navigate = useNavigate();
 
-  const [notifications, setNotifications] = useState(
-    loadSupervisorNotifications
-  );
+  const [notifications, setNotifications] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   const [filter, setFilter] = useState("All");
   const [searchTerm, setSearchTerm] = useState("");
@@ -114,30 +89,30 @@ function SupervisorNotifications() {
   const [errorMessage, setErrorMessage] = useState("");
 
   function refreshNotifications() {
-    setNotifications(loadSupervisorNotifications());
+    setIsLoading(true);
+    fetchNotifications({ forSupervisor: true })
+      .then(setNotifications)
+      .catch(() => setErrorMessage("Could not load notifications. Please try again."))
+      .finally(() => setIsLoading(false));
   }
 
   useEffect(() => {
-    function handleStorage(event) {
-      if (!event.key || event.key === NOTIFICATIONS_KEY) {
-        refreshNotifications();
-      }
-    }
-
-    window.addEventListener("storage", handleStorage);
-    window.addEventListener("focus", refreshNotifications);
-    window.addEventListener(
-      "gradtrack-notifications-updated",
-      refreshNotifications
-    );
-
+    let active = true;
+    setIsLoading(true);
+    fetchNotifications({ forSupervisor: true })
+      .then((items) => { if (active) setNotifications(items); })
+      .catch(() => { if (active) setErrorMessage("Could not load notifications. Please try again."); })
+      .finally(() => { if (active) setIsLoading(false); });
+    const handleUpdate = (event) => { if (event.detail) setNotifications(event.detail); };
+    const handleRead = (event) => {
+      if (event.detail) setNotifications((items) => items.map((item) => item.id === event.detail.id ? event.detail : item));
+    };
+    window.addEventListener("gradtrack-notifications-updated", handleUpdate);
+    window.addEventListener("gradtrack-notification-read", handleRead);
     return () => {
-      window.removeEventListener("storage", handleStorage);
-      window.removeEventListener("focus", refreshNotifications);
-      window.removeEventListener(
-        "gradtrack-notifications-updated",
-        refreshNotifications
-      );
+      active = false;
+      window.removeEventListener("gradtrack-notifications-updated", handleUpdate);
+      window.removeEventListener("gradtrack-notification-read", handleRead);
     };
   }, []);
 
@@ -178,105 +153,40 @@ function SupervisorNotifications() {
       });
   }, [notifications, filter, searchTerm]);
 
-  function saveReadStatus(updatedNotifications) {
-    const supervisor = getSupervisorSession();
-
-    if (!supervisor?.id) {
-      setErrorMessage("Your supervisor session could not be found.");
-      return false;
-    }
-
+  async function markAsRead(notificationId) {
     try {
-      const allNotifications = readNotifications();
-
-      const updatedById = new Map(
-        updatedNotifications.map((notification) => [
-          notification.id,
-          notification,
-        ])
-      );
-
-      const updatedAllNotifications = allNotifications.map(
-        (notification) => {
-          const isCurrentSupervisorNotification =
-            String(notification.recipientId) ===
-            String(supervisor.id);
-
-          if (
-            isCurrentSupervisorNotification &&
-            updatedById.has(notification.id)
-          ) {
-            return updatedById.get(notification.id);
-          }
-
-          return notification;
-        }
-      );
-
-      localStorage.setItem(
-        NOTIFICATIONS_KEY,
-        JSON.stringify(updatedAllNotifications)
-      );
-
-      setNotifications(updatedNotifications);
+      const updated = await markNotificationAsRead(notificationId, { forSupervisor: true });
+      setNotifications((items) => items.map((item) => item.id === updated.id ? updated : item));
       setErrorMessage("");
       setMessage("");
-
-      window.dispatchEvent(
-        new Event("gradtrack-notifications-updated")
-      );
-      pushNotificationReads(supervisor.id).catch(() => {});
-
-      return true;
     } catch {
-      setErrorMessage(
-        "Could not save notification changes. Please try again."
-      );
-
-      return false;
+      setErrorMessage("Could not mark this notification as read. Please try again.");
     }
   }
 
-  function markAsRead(notificationId) {
-    const updatedNotifications = notifications.map(
-      (notification) =>
-        notification.id === notificationId
-          ? { ...notification, isRead: true }
-          : notification
-    );
-
-    saveReadStatus(updatedNotifications);
-  }
-
-  function markAllAsRead() {
+  async function markAllAsRead() {
     if (unreadCount === 0) return;
-
-    const updatedNotifications = notifications.map(
-      (notification) => ({
-        ...notification,
-        isRead: true,
-      })
-    );
-
-    if (saveReadStatus(updatedNotifications)) {
+    try {
+      const updated = await markAllNotificationsAsRead(notifications, { forSupervisor: true });
+      setNotifications(updated);
+      setErrorMessage("");
       setMessage("All supervisor notifications are marked as read.");
+    } catch {
+      setErrorMessage("Could not mark all notifications as read. Please try again.");
+      fetchNotifications({ forSupervisor: true }).then(setNotifications).catch(() => {});
     }
   }
 
-  function handleOpenNotification(notification) {
+  async function handleOpenNotification(notification) {
     if (!notification.isRead) {
-      const updatedNotifications = notifications.map(
-        (item) =>
-          item.id === notification.id
-            ? { ...item, isRead: true }
-            : item
-      );
-
-      if (!saveReadStatus(updatedNotifications)) {
+      try {
+        const updated = await markNotificationAsRead(notification.id, { forSupervisor: true });
+        setNotifications((items) => items.map((item) => item.id === updated.id ? updated : item));
+      } catch {
+        setErrorMessage("Could not mark this notification as read. Please try again.");
         return;
       }
     }
-
     navigate(getNotificationLink(notification));
   }
 
@@ -458,7 +368,9 @@ function SupervisorNotifications() {
           </label>
         </div>
 
-        {filteredNotifications.length === 0 ? (
+        {isLoading ? (
+          <div className="supervisor-notifications-empty" role="status">Loading notifications…</div>
+        ) : filteredNotifications.length === 0 ? (
           <div className="supervisor-notifications-empty">
             <div className="supervisor-notifications-empty-icon">
               <Inbox size={29} />

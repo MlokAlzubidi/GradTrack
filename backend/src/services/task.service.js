@@ -14,7 +14,15 @@ const createServiceError = (message, statusCode) => {
     return error;
 };
 
-// Create task service with injectable dependencies
+const notifySafely = async (notificationService, data) => {
+    if (!notificationService) return;
+    try {
+        await notificationService(data);
+    } catch (error) {
+        console.error("Task notification failed:", error.message);
+    }
+};
+
 export const createTaskService = ({
     TaskModel,
     TeamModel,
@@ -32,10 +40,7 @@ export const createTaskService = ({
         }
 
         if (!team.isLeader(userId)) {
-            throw createServiceError(
-                "Only the team leader can create tasks",
-                403
-            );
+            throw createServiceError("Only the team leader can create tasks", 403);
         }
 
         const user = await UserModel.findById(taskData.assignedTo);
@@ -49,45 +54,37 @@ export const createTaskService = ({
             team.hasMember(taskData.assignedTo);
 
         if (!isMember) {
-            throw createServiceError(
-                "Assigned user is not a member of this team",
-                400
-            );
+            throw createServiceError("Assigned user is not a member of this team", 400);
         }
 
-        const task = new TaskModel(taskData);
+        const task = new TaskModel({
+            ...taskData,
+            requiresSupervisorReview: taskData.requiresSupervisorReview === true
+        });
 
         await task.save();
 
-        // إشعار الطالب المكلّف بالمهمة (إلا إذا القائد كلّف حاله).
-        // فشل الإشعار ما بيلغي إنشاء المهمة.
         if (notificationService && String(taskData.assignedTo) !== String(userId)) {
-            try {
-                await notificationService({
-                    recipient: taskData.assignedTo,
-                    sender: null,
-                    source: "system",
-                    type: "task_assigned",
-                    title: "New task assigned to you",
-                    message: `You have a new task: "${task.title}".`,
-                    relatedEntity: { model: "Task", id: task._id }
-                });
-            } catch (error) {
-                console.error("Task notification failed:", error.message);
-            }
+            await notifySafely(notificationService, {
+                recipient: taskData.assignedTo,
+                sender: null,
+                source: "system",
+                type: "task_assigned",
+                title: "New task assigned to you",
+                message: `You have a new task: "${task.title}".`,
+                relatedEntity: { model: "Task", id: task._id }
+            });
         }
 
         return task;
     };
 
-    // Get tasks assigned to the authenticated user
     const getUserTasks = async (userId) => {
         return await TaskModel.find({
             assignedTo: userId
         }).sort({ createdAt: -1 });
     };
 
-    // Get team tasks - Team Leader only
     const getTeamTasks = async (teamId, userId) => {
         const team = await TeamModel.findById(teamId);
 
@@ -96,10 +93,7 @@ export const createTaskService = ({
         }
 
         if (!team.isLeader(userId)) {
-            throw createServiceError(
-                "Only the team leader can view team tasks",
-                403
-            );
+            throw createServiceError("Only the team leader can view team tasks", 403);
         }
 
         return await TaskModel.find({
@@ -122,20 +116,42 @@ export const createTaskService = ({
         }
 
         if (!team.isLeader(userId)) {
-            throw createServiceError(
-                "Only the team leader can update tasks",
-                403
-            );
+            throw createServiceError("Only the team leader can update tasks", 403);
         }
 
-        return await TaskModel.findByIdAndUpdate(
+        const updated = await TaskModel.findByIdAndUpdate(
             taskId,
-            updateData,
+            {
+                $set: {
+                    ...updateData,
+                    ...(updateData.requiresSupervisorReview !== undefined
+                        ? { requiresSupervisorReview: updateData.requiresSupervisorReview === true }
+                        : {})
+                }
+            },
             {
                 returnDocument: "after",
                 runValidators: true
             }
         );
+
+        if (updated && String(updated.assignedTo) !== String(userId)) {
+            const assigneeChanged = String(task.assignedTo) !== String(updated.assignedTo);
+
+            await notifySafely(notificationService, {
+                recipient: updated.assignedTo,
+                sender: userId,
+                source: "user",
+                type: assigneeChanged ? "task_assigned" : "task_updated",
+                title: assigneeChanged ? "Task assigned to you" : "Task updated",
+                message: assigneeChanged
+                    ? `You have been assigned the task: "${updated.title}".`
+                    : `The task "${updated.title}" has been updated.`,
+                relatedEntity: { model: "Task", id: updated._id }
+            });
+        }
+
+        return updated;
     };
 
     // Open task - Assigned member only
@@ -147,10 +163,7 @@ export const createTaskService = ({
         }
 
         if (task.assignedTo.toString() !== String(userId)) {
-            throw createServiceError(
-                "You are not assigned to this task",
-                403
-            );
+            throw createServiceError("You are not assigned to this task", 403);
         }
 
         if (task.status === "open") {
@@ -176,10 +189,7 @@ export const createTaskService = ({
         }
 
         if (!team.isLeader(userId)) {
-            throw createServiceError(
-                "Only the team leader can delete tasks",
-                403
-            );
+            throw createServiceError("Only the team leader can delete tasks", 403);
         }
 
         const session = await mongoose.startSession();
@@ -189,6 +199,7 @@ export const createTaskService = ({
         try {
             await session.withTransaction(async () => {
                 const taskInTransaction = await TaskModel.findById(taskId).session(session);
+
                 if (!taskInTransaction) {
                     throw createServiceError("Task not found", 404);
                 }
@@ -197,15 +208,19 @@ export const createTaskService = ({
                     .select("file")
                     .session(session)
                     .lean();
+
                 submissionFiles = submissions
                     .map((submission) => submission.file)
                     .filter((file) => file?.storedName);
 
                 await SubmissionModel.deleteMany({ task: taskId }).session(session);
+
                 const result = await TaskModel.deleteOne({ _id: taskId }).session(session);
+
                 if (result.deletedCount !== 1) {
                     throw createServiceError("Task not found", 404);
                 }
+
                 deletedTask = taskInTransaction;
             });
         } finally {
@@ -235,7 +250,6 @@ export const createTaskService = ({
     };
 };
 
-// Production service
 const taskService = createTaskService({
     TaskModel: Task,
     TeamModel: Team,

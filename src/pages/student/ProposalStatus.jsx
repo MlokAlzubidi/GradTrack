@@ -1,120 +1,14 @@
-
+﻿
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import StudentNavbar from "../../components/layout/StudentNavbar";
+import { useAuth } from "../../context/AuthContextState.js";
+import { fetchMyTeam } from "../../services/teamApi";
+import { fetchMyProject } from "../../services/projectApi";
+import { downloadProposal, fetchProposalVersions } from "../../services/proposalApi";
 import "./ProposalStatus.css";
 
-// مفاتيح البيانات المشتركة بين صفحات GradTrack.
-const CURRENT_STUDENT_KEY = "gradtrack-current-student";
-const TEAMS_STORAGE_KEY = "gradtrack-teams";
-const PROJECTS_STORAGE_KEY = "gradtrack-projects";
-const PROPOSALS_STORAGE_KEY = "gradtrack-proposals";
-
-// قراءة البيانات المحفوظة من المتصفح بأمان.
-function readLocalData(key, fallback) {
-  try {
-    const savedValue = localStorage.getItem(key);
-
-    return savedValue === null
-      ? fallback
-      : JSON.parse(savedValue);
-  } catch {
-    return fallback;
-  }
-}
-
-// قراءة الحساب الحالي من التبويب الحالي فقط.
-function readCurrentStudent() {
-  try {
-    const savedStudent = sessionStorage.getItem(
-      CURRENT_STUDENT_KEY
-    );
-
-    return savedStudent ? JSON.parse(savedStudent) : null;
-  } catch {
-    return null;
-  }
-}
-
-// تحديد الطالب وفريقه والمشروع والمقترح المرتبط بالفريق.
-function loadProposalStatusData() {
-  const student = readCurrentStudent();
-  const savedTeams = readLocalData(TEAMS_STORAGE_KEY, []);
-  const savedProjects = readLocalData(PROJECTS_STORAGE_KEY, []);
-  const savedProposals = readLocalData(PROPOSALS_STORAGE_KEY, []);
-
-  const teams = Array.isArray(savedTeams) ? savedTeams : [];
-  const projects = Array.isArray(savedProjects) ? savedProjects : [];
-  const proposals = Array.isArray(savedProposals)
-    ? savedProposals
-    : [];
-
-  if (!student?.universityId) {
-    return {
-      student: null,
-      team: null,
-      project: null,
-      proposal: null,
-      teamStatus: "no-team",
-    };
-  }
-
-  // البحث عن الفريق باستخدام teamId أو عضوية الطالب الفعلية.
-  let team = null;
-
-  if (student.teamId) {
-    team =
-      teams.find((item) => item.id === student.teamId) || null;
-  }
-
-  if (!team) {
-    team =
-      teams.find((item) => {
-        const memberIds = [
-          item.leaderId,
-          ...(Array.isArray(item.memberIds) ? item.memberIds : []),
-          ...(Array.isArray(item.members)
-            ? item.members.map(
-                (member) => member.universityId || member.id
-              )
-            : []),
-        ].filter(Boolean);
-
-        return memberIds.includes(student.universityId);
-      }) || null;
-  }
-
-  const isLeader =
-    Boolean(team) &&
-    team.leaderId === student.universityId;
-
-  const teamStatus = team
-    ? isLeader
-      ? "leader"
-      : "member"
-    : student.teamStatus === "leader" ||
-        student.teamStatus === "member"
-      ? student.teamStatus
-      : "no-team";
-
-  // المشروع والمقترح خاصان بفريق الطالب الحالي.
-  const project = team
-    ? projects.find((item) => item.teamId === team.id) || null
-    : null;
-
-  const proposal = team
-    ? proposals.find((item) => item.teamId === team.id) || null
-    : null;
-
-  return {
-    student,
-    team,
-    project,
-    proposal,
-    teamStatus,
-  };
-}
-
-// تنسيق التاريخ للعرض.
+// Ù…ÙØ§ØªÙŠØ­ Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø´ØªØ±ÙƒØ© Ø¨ÙŠÙ† ØµÙØ­Ø§Øª GradTrack.
 function formatDate(dateString) {
   if (!dateString) return "Not available";
 
@@ -132,13 +26,30 @@ function formatDate(dateString) {
 }
 
 function ProposalStatus() {
-  const {
-    student,
-    team,
-    project,
-    proposal,
-    teamStatus,
-  } = loadProposalStatusData();
+  const { user } = useAuth();
+  const [pageData, setPageData] = useState({ student: user, team: null, project: null, proposal: null, teamStatus: "no-team" });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const { student, team, project, proposal, teamStatus } = pageData;
+
+  useEffect(() => {
+    let current = true;
+    async function load() {
+      setLoading(true);
+      setError("");
+      try {
+        const team = await fetchMyTeam();
+        const project = team ? await fetchMyProject() : null;
+        const versions = project ? await fetchProposalVersions(project) : [];
+        const isLeader = Boolean(team && String(team.leaderUserId) === String(user?._id));
+        if (current) setPageData({ student: user, team, project, proposal: versions[0] || null, teamStatus: !team ? "no-team" : isLeader ? "leader" : "member" });
+      } catch (requestError) {
+        if (current) setError(requestError.response?.data?.message || "Could not load proposal status.");
+      } finally { if (current) setLoading(false); }
+    }
+    load();
+    return () => { current = false; };
+  }, [user]);
 
   const status = proposal?.status || "Pending Review";
 
@@ -169,7 +80,10 @@ function ProposalStatus() {
           </p>
         </header>
 
-        {!student ? (
+        {loading && <section className="proposal-status-card" role="status">Loading proposal statusâ€¦</section>}
+        {error && <section className="proposal-status-card" role="alert">{error}</section>}
+
+        {!loading && !error && !student ? (
           <section className="proposal-status-card">
             <h2>Please sign in first</h2>
 
@@ -178,10 +92,10 @@ function ProposalStatus() {
             </p>
 
             <Link to="/login">
-              Go to Login →
+              Go to Login â†’
             </Link>
           </section>
-        ) : !team ? (
+        ) : !loading && !error && !team ? (
           <section className="proposal-status-card">
             <h2>You are not in a team yet</h2>
 
@@ -191,10 +105,10 @@ function ProposalStatus() {
             </p>
 
             <Link to="/student/invitations">
-              View Invitations →
+              View Invitations â†’
             </Link>
           </section>
-        ) : !proposal ? (
+        ) : !loading && !error && !proposal ? (
           <section className="proposal-status-card proposal-status-empty">
             <div className="proposal-status-card-heading">
               <div>
@@ -227,12 +141,12 @@ function ProposalStatus() {
                 }
               >
                 {project
-                  ? "Submit Proposal →"
-                  : "Register Project →"}
+                  ? "Submit Proposal â†’"
+                  : "Register Project â†’"}
               </Link>
             )}
           </section>
-        ) : (
+        ) : !loading && !error ? (
           <>
             <section className="proposal-status-card">
               <div className="proposal-status-card-heading">
@@ -270,15 +184,7 @@ function ProposalStatus() {
                     <span>{proposal.fileName}</span>
                   </div>
 
-                  {proposal.fileData && (
-                    <a
-                      href={proposal.fileData}
-                      download={proposal.fileName}
-                      className="proposal-status-download"
-                    >
-                      Download
-                    </a>
-                  )}
+                  {proposal.apiId && <button type="button" className="proposal-status-download" onClick={() => downloadProposal(project.id, proposal.apiId, proposal.fileName)}>Download</button>}
                 </div>
               )}
 
@@ -296,7 +202,7 @@ function ProposalStatus() {
                   className="proposal-feedback-icon"
                   aria-hidden="true"
                 >
-                  💬
+                  ðŸ’¬
                 </span>
 
                 <div>
@@ -335,7 +241,7 @@ function ProposalStatus() {
 
                 {teamStatus === "leader" && (
                   <Link to="/student/submit-proposal">
-                    Submit Revised Proposal →
+                    Submit Revised Proposal â†’
                   </Link>
                 )}
               </section>
@@ -351,7 +257,7 @@ function ProposalStatus() {
               </section>
             )}
           </>
-        )}
+        ) : null}
 
       </main>
     </div>

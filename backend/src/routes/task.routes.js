@@ -11,6 +11,7 @@ import {
 } from "../controllers/task.controller.js";
 
 import { protect } from "../middleware/auth.middleware.js";
+import { authorizeRoles } from "../middleware/authorize.middleware.js";
 import { validate } from "../middleware/validate.middleware.js";
 
 import {
@@ -24,6 +25,7 @@ const router = express.Router();
 router.post(
     "/",
     protect,
+    authorizeRoles("student"),
     validate(createTaskSchema),
     createTaskController
 );
@@ -32,6 +34,7 @@ router.post(
 router.get(
     "/",
     protect,
+    authorizeRoles("student"),
     getUserTasksController
 );
 
@@ -39,6 +42,7 @@ router.get(
 router.get(
     "/team/:teamId",
     protect,
+    authorizeRoles("student"),
     getTeamTasksController
 );
 
@@ -46,6 +50,7 @@ router.get(
 router.patch(
     "/:taskId",
     protect,
+    authorizeRoles("student"),
     validate(updateTaskSchema),
     updateTaskController
 );
@@ -54,6 +59,7 @@ router.patch(
 router.patch(
     "/:taskId/open",
     protect,
+    authorizeRoles("student"),
     openTaskController
 );
 
@@ -61,6 +67,7 @@ router.patch(
 router.delete(
     "/:taskId",
     protect,
+    authorizeRoles("student"),
     deleteTaskController
 );
 

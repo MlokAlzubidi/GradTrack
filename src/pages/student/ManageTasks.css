@@ -557,3 +557,29 @@ html[data-theme="dark"] .manage-tasks-page .manage-tasks-message.error {
   background: var(--gt-error-surface);
   border-color: var(--gt-error-border);
 }
+.manage-tasks-field input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  margin: 0;
+  border: 1.5px solid #9aaa9e;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+}
+
+.manage-tasks-field input[type="checkbox"]:checked {
+  background: #315b45;
+  border-color: #315b45;
+}
+
+.manage-tasks-field input[type="checkbox"]:checked::after {
+  content: "✓";
+  color: white;
+  font-size: 13px;
+  font-weight: bold;
+}

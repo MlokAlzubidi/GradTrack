@@ -17,6 +17,13 @@ const projectSchema = new mongoose.Schema(
             maxlength: 150
         },
 
+        domain: {
+            type: String,
+            trim: true,
+            maxlength: 100,
+            default: ""
+        },
+
         description: {
             type: String,
             trim: true,

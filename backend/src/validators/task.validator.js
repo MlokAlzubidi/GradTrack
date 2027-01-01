@@ -23,7 +23,9 @@ export const createTaskSchema = z.object({
             message: "Due date must be in the future"
         })
         .optional()
-        .nullable()
+        .nullable(),
+
+    requiresSupervisorReview: z.boolean().optional().default(false)
 }).strict();
 
 // Update Task Validation
@@ -44,7 +46,9 @@ export const updateTaskSchema = z.object({
             message: "Due date must be in the future"
         })
         .nullable()
-        .optional()
+        .optional(),
+
+    requiresSupervisorReview: z.boolean().optional()
 }).strict();
 
 // Update Task Status Validation

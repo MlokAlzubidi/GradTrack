@@ -7,11 +7,19 @@ import {
     updateProject,
     requestSupervisor,
     getSupervisorRequests,
+    getSupervisedProjects,
     respondToSupervisorRequest
 } from "../controllers/project.controller.js";
 
 import { protect } from "../middleware/auth.middleware.js";
 import { authorizeRoles } from "../middleware/authorize.middleware.js";
+import { validate } from "../middleware/validate.middleware.js";
+import {
+    createProjectSchema,
+    updateProjectSchema,
+    supervisorRequestSchema,
+    supervisorDecisionSchema
+} from "../validators/project.validator.js";
 
 const router = express.Router();
 
@@ -21,6 +29,7 @@ router.use(protect);
 router.post(
     "/",
     authorizeRoles("student"),
+    validate(createProjectSchema),
     createProject
 );
 
@@ -35,6 +44,7 @@ router.get(
 router.patch(
     "/me",
     authorizeRoles("student"),
+    validate(updateProjectSchema),
     updateProject
 );
 
@@ -42,10 +52,17 @@ router.patch(
 router.post(
     "/me/supervisor-request",
     authorizeRoles("student"),
+    validate(supervisorRequestSchema),
     requestSupervisor
 );
 
 // View incoming supervisor requests
+router.get(
+    "/supervised",
+    authorizeRoles("supervisor"),
+    getSupervisedProjects
+);
+
 router.get(
     "/supervisor-requests",
     authorizeRoles("supervisor"),
@@ -56,6 +73,7 @@ router.get(
 router.patch(
     "/:projectId/supervisor-request",
     authorizeRoles("supervisor"),
+    validate(supervisorDecisionSchema),
     respondToSupervisorRequest
 );
 

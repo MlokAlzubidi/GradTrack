@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -13,20 +13,13 @@ import {
   AlertCircle,
 } from "lucide-react";
 import StudentNavbar from "../../components/layout/StudentNavbar";
-import { pushNotificationReads } from "../../services/notificationApi";
+import { fetchNotifications, markAllNotificationsAsRead, markNotificationAsRead } from "../../services/notificationApi";
 import "./Notifications.css";
 
 const CURRENT_STUDENT_KEY = "gradtrack-current-student";
 const TEAMS_STORAGE_KEY = "gradtrack-teams";
-const NOTIFICATIONS_STORAGE_KEY = "gradtrack-notifications";
 
 // إرسال حدث حتى يتحدّث عداد الجرس مباشرة.
-function notifyNavbarToRefresh() {
-  window.dispatchEvent(
-    new Event("gradtrack-notifications-updated")
-  );
-}
-
 function readCurrentStudent() {
   try {
     const saved = sessionStorage.getItem(CURRENT_STUDENT_KEY);
@@ -44,33 +37,6 @@ function readLocalArray(key) {
   } catch {
     return [];
   }
-}
-
-function getNotificationSnapshot(studentId) {
-  if (!studentId) return "[]";
-
-  return JSON.stringify(
-    readLocalArray(NOTIFICATIONS_STORAGE_KEY).filter(
-      (notification) =>
-        String(notification.recipientId) === String(studentId)
-    )
-  );
-}
-
-function subscribeToNotificationChanges(onStoreChange) {
-  function handleStorage(event) {
-    if (!event.key || event.key === NOTIFICATIONS_STORAGE_KEY) {
-      onStoreChange();
-    }
-  }
-
-  window.addEventListener("storage", handleStorage);
-  window.addEventListener("gradtrack-notifications-updated", onStoreChange);
-
-  return () => {
-    window.removeEventListener("storage", handleStorage);
-    window.removeEventListener("gradtrack-notifications-updated", onStoreChange);
-  };
 }
 
 function getTeamStatus(student) {
@@ -123,6 +89,7 @@ function getNotificationIcon(type) {
     case "invitation":
       return Users;
     case "proposal":
+    case "project":
       return FileText;
     case "task":
       return ListTodo;
@@ -136,87 +103,36 @@ function Notifications() {
   const student = readCurrentStudent();
   const studentId = student?.universityId;
 
-  const subscribe = useCallback(
-    (onStoreChange) => subscribeToNotificationChanges(onStoreChange),
-    []
-  );
-  const getSnapshot = useCallback(
-    () => getNotificationSnapshot(studentId),
-    [studentId]
-  );
-  const notificationSnapshot = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    () => "[]"
-  );
-  const notifications = useMemo(
-    () => JSON.parse(notificationSnapshot),
-    [notificationSnapshot]
-  );
-
+  const [notifications, setNotifications] = useState([]);
   const [filter, setFilter] = useState("All");
   const [message, setMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
 
   const teamStatus = getTeamStatus(student);
 
   // عند فتح صفحة Notifications، نعلّم إشعارات الحساب الحالي كمقروءة.
   useEffect(() => {
-    if (!studentId) return;
-
-    try {
-      const allNotifications = readLocalArray(
-        NOTIFICATIONS_STORAGE_KEY
-      );
-
-      let hasChanges = false;
-
-      const updatedAllNotifications = allNotifications.map(
-        (notification) => {
-          const belongsToCurrentStudent =
-            String(notification.recipientId) === String(studentId);
-
-          if (
-            belongsToCurrentStudent &&
-            notification.isRead !== true
-          ) {
-            hasChanges = true;
-
-            return {
-              ...notification,
-              isRead: true,
-            };
-          }
-
-          return notification;
-        }
-      );
-
-      if (hasChanges) {
-        localStorage.setItem(
-          NOTIFICATIONS_STORAGE_KEY,
-          JSON.stringify(updatedAllNotifications)
-        );
-      }
-
-      // تحديث إشعارات الصفحة حسب الحساب الحالي فقط.
-      // تحديث عداد الجرس مباشرة بعد تعليم الإشعارات كمقروءة.
-      if (hasChanges) {
-        notifyNavbarToRefresh();
-        pushNotificationReads(studentId).catch(() => {});
-      }
-    } catch {
-      setMessage(
-        "Could not update notification read status. Please try again."
-      );
-    }
-  }, [studentId]);
+    let active = true;
+    setIsLoading(true);
+    fetchNotifications()
+      .then((items) => { if (active) setNotifications(items); })
+      .catch(() => { if (active) setMessage("Could not load notifications. Please try again."); })
+      .finally(() => { if (active) setIsLoading(false); });
+    const handleUpdate = (event) => { if (event.detail) setNotifications(event.detail); };
+    const handleRead = (event) => {
+      if (event.detail) setNotifications((items) => items.map((item) => item.id === event.detail.id ? event.detail : item));
+    };
+    window.addEventListener("gradtrack-notifications-updated", handleUpdate);
+    window.addEventListener("gradtrack-notification-read", handleRead);
+    return () => {
+      active = false;
+      window.removeEventListener("gradtrack-notifications-updated", handleUpdate);
+      window.removeEventListener("gradtrack-notification-read", handleRead);
+    };
+  }, []);
 
   // متابعة التغييرات القادمة من تبويبات أخرى في المتصفح نفسه.
-  const visibleNotifications = studentId
-    ? notifications.filter(
-        (notification) => String(notification.recipientId) === String(studentId)
-      )
-    : [];
+  const visibleNotifications = studentId ? notifications : [];
 
   const unreadCount = visibleNotifications.filter(
     (notification) => notification.isRead !== true
@@ -239,102 +155,37 @@ function Notifications() {
   );
 
   // حفظ إشعارات الحساب الحالي دون تغيير إشعارات الحسابات الأخرى.
-  function saveCurrentNotifications(updatedNotifications) {
-    if (!studentId) return false;
-
+  async function markAsRead(notificationId) {
     try {
-      const allNotifications = readLocalArray(
-        NOTIFICATIONS_STORAGE_KEY
-      );
-
-      const currentNotificationIds = new Set(
-        visibleNotifications.map((notification) => notification.id)
-      );
-
-      const updatedById = new Map(
-        updatedNotifications.map((notification) => [
-          notification.id,
-          notification,
-        ])
-      );
-
-      const updatedAllNotifications = allNotifications.map(
-        (notification) => {
-          const belongsToCurrentStudent =
-            String(notification.recipientId) === String(studentId);
-
-          const isCurrentNotification =
-            currentNotificationIds.has(notification.id);
-
-          if (
-            belongsToCurrentStudent &&
-            isCurrentNotification &&
-            updatedById.has(notification.id)
-          ) {
-            return updatedById.get(notification.id);
-          }
-
-          return notification;
-        }
-      );
-
-      localStorage.setItem(
-        NOTIFICATIONS_STORAGE_KEY,
-        JSON.stringify(updatedAllNotifications)
-      );
-
+      const updated = await markNotificationAsRead(notificationId);
+      setNotifications((items) => items.map((item) => item.id === updated.id ? updated : item));
       setMessage("");
-
-      // تحديث عداد الجرس في التبويب الحالي.
-      notifyNavbarToRefresh();
-      pushNotificationReads(studentId).catch(() => {});
-
-      return true;
     } catch {
-      setMessage(
-        "Could not save your changes. Please try again."
-      );
-
-      return false;
+      setMessage("Could not mark this notification as read. Please try again.");
     }
   }
 
-  function markAsRead(notificationId) {
-    const updatedNotifications = visibleNotifications.map(
-      (notification) =>
-        notification.id === notificationId
-          ? { ...notification, isRead: true }
-          : notification
-    );
-
-    saveCurrentNotifications(updatedNotifications);
+  async function markAllAsRead() {
+    try {
+      const updated = await markAllNotificationsAsRead(visibleNotifications);
+      setNotifications(updated);
+      setMessage("");
+    } catch {
+      setMessage("Could not mark all notifications as read. Please try again.");
+      fetchNotifications().then(setNotifications).catch(() => {});
+    }
   }
 
-  function markAllAsRead() {
-    const updatedNotifications = visibleNotifications.map(
-      (notification) => ({
-        ...notification,
-        isRead: true,
-      })
-    );
-
-    saveCurrentNotifications(updatedNotifications);
-  }
-
-  function handleOpenNotification(notification) {
+  async function handleOpenNotification(notification) {
     if (!notification.isRead) {
-      const updatedNotifications = visibleNotifications.map(
-        (item) =>
-          item.id === notification.id
-            ? { ...item, isRead: true }
-            : item
-      );
-
-      if (!saveCurrentNotifications(updatedNotifications)) {
+      try {
+        const updated = await markNotificationAsRead(notification.id);
+        setNotifications((items) => items.map((item) => item.id === updated.id ? updated : item));
+      } catch {
+        setMessage("Could not mark this notification as read. Please try again.");
         return;
       }
     }
-
     if (notification.link) {
       navigate(notification.link);
     }
@@ -370,7 +221,9 @@ function Notifications() {
           </div>
         </header>
 
-        {!student ? (
+        {isLoading ? (
+          <section className="notifications-empty notifications-reveal" role="status">Loading notifications…</section>
+        ) : !student ? (
           <section className="notifications-empty notifications-reveal">
             <div className="notifications-empty-icon">
               <Inbox size={28} />

@@ -1,5 +1,5 @@
-
-import { useEffect, useMemo, useState } from "react";
+﻿
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   FileCheck2,
@@ -16,56 +16,14 @@ import {
   ChevronUp,
   RefreshCw,
 } from "lucide-react";
-import { getSupervisorSession } from "../../utils/supervisorAuth";
-import { addNotification } from "../../utils/notifications";
+import { apiErrorMessage } from "../../services/teamApi";
+import { fetchSupervisedProjects } from "../../services/projectApi";
 import {
-  PROJECTS_STORAGE_KEY,
-  PROPOSALS_STORAGE_KEY,
-  PROPOSALS_UPDATED_EVENT,
-  SUPERVISOR_ASSIGNMENTS_UPDATED_EVENT,
-  TEAMS_STORAGE_KEY,
-  readStorageArray,
-  sameId,
-  teamIsAssigned,
-} from "../../utils/supervisorAssignments";
+  downloadProposal,
+  fetchProposalVersions,
+  reviewProposal,
+} from "../../services/proposalApi";
 import "./SupervisorProposals.css";
-
-function getProposalRecipientIds(proposal) {
-  const recipientIds = new Set();
-
-  if (proposal?.submittedBy) {
-    recipientIds.add(String(proposal.submittedBy));
-  }
-
-  try {
-    const teams = readStorageArray(TEAMS_STORAGE_KEY);
-    const team = teams.find(
-      (item) => sameId(item.id, proposal?.teamId)
-    );
-
-    if (team) {
-      if (team.leaderId) {
-        recipientIds.add(String(team.leaderId));
-      }
-
-      (Array.isArray(team.memberIds) ? team.memberIds : []).forEach(
-        (id) => recipientIds.add(String(id))
-      );
-
-      (Array.isArray(team.members) ? team.members : []).forEach(
-        (member) => {
-          const id = member.universityId || member.id;
-          if (id) recipientIds.add(String(id));
-        }
-      );
-    }
-  } catch {
-    // The proposal review itself can still be saved without team notifications.
-  }
-
-  recipientIds.delete("");
-  return [...recipientIds];
-}
 
 function formatDate(value) {
   if (!value) return "Date unavailable";
@@ -106,45 +64,21 @@ function getStatusClass(status) {
 
 function SupervisorProposals() {
   const { proposalId } = useParams();
-  const supervisor = getSupervisorSession();
-  const [allProposals, setProposals] = useState(() => readStorageArray(PROPOSALS_STORAGE_KEY));
-  const [teams, setTeams] = useState(() => readStorageArray(TEAMS_STORAGE_KEY));
-  const [projects, setProjects] = useState(() => readStorageArray(PROJECTS_STORAGE_KEY));
-  const assignedProposals = useMemo(() => {
-    const teamsById = new Map(teams.filter(Boolean).map((team) => [String(team.id), team]));
-    const projectsByTeamId = new Map(projects.filter(Boolean).map((project) => [String(project.teamId), project]));
+  const [assignedProposals, setProposals] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-    return allProposals.flatMap((proposal) => {
-      if (!proposal?.teamId) return [];
-      const team = teamsById.get(String(proposal.teamId));
-      if (!teamIsAssigned(team, supervisor?.id)) return [];
-
-      const project = projectsByTeamId.get(String(proposal.teamId));
-      return [{
-        ...proposal,
-        teamName: team.name || proposal.teamName,
-        projectTitle: project?.title || proposal.projectTitle,
-        projectDomain: project?.domain || proposal.projectDomain,
-        submittedByName:
-          proposal.submittedByName ||
-          (sameId(proposal.submittedBy, team.leaderId)
-            ? team.leaderName
-            : proposal.submittedBy) ||
-          "Team Leader",
-      }];
-    });
-  }, [allProposals, teams, projects, supervisor?.id]);
   const proposals = useMemo(() => {
     if (!proposalId) return assignedProposals;
+
     return assignedProposals.filter(
-      (proposal) =>
-        sameId(proposal.id, proposalId) ||
-        (!proposal.id && sameId(proposal.teamId, proposalId))
+      (proposal) => String(proposal.id) === String(proposalId)
     );
   }, [assignedProposals, proposalId]);
+
   const targetProposalKey = proposals[0]
     ? proposals[0].id || proposals[0].teamId
     : null;
+
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [expandedId, setExpandedId] = useState(null);
@@ -155,37 +89,38 @@ function SupervisorProposals() {
   const [successMessage, setSuccessMessage] = useState("");
   const [generalError, setGeneralError] = useState("");
 
-  function refreshProposals() {
-    setProposals(readStorageArray(PROPOSALS_STORAGE_KEY));
-    setTeams(readStorageArray(TEAMS_STORAGE_KEY));
-    setProjects(readStorageArray(PROJECTS_STORAGE_KEY));
-  }
+  const refreshProposals = useCallback(async () => {
+    setGeneralError("");
 
-  useEffect(() => {
-    function refreshOnStorage(event) {
-      if (
-        !event.key ||
-        [PROPOSALS_STORAGE_KEY, TEAMS_STORAGE_KEY, PROJECTS_STORAGE_KEY].includes(event.key)
-      ) {
-        refreshProposals();
-      }
+    try {
+      const projects = await fetchSupervisedProjects();
+      const versions = await Promise.all(
+        projects.map((project) => fetchProposalVersions(project))
+      );
+
+      setProposals(versions.flat());
+    } catch (error) {
+      setGeneralError(
+        apiErrorMessage(error, "Could not load proposals.")
+      );
+    } finally {
+      setLoading(false);
     }
-
-    window.addEventListener("storage", refreshOnStorage);
-    window.addEventListener("focus", refreshProposals);
-    window.addEventListener(PROPOSALS_UPDATED_EVENT, refreshProposals);
-    window.addEventListener(SUPERVISOR_ASSIGNMENTS_UPDATED_EVENT, refreshProposals);
-
-    return () => {
-      window.removeEventListener("storage", refreshOnStorage);
-      window.removeEventListener("focus", refreshProposals);
-      window.removeEventListener(PROPOSALS_UPDATED_EVENT, refreshProposals);
-      window.removeEventListener(SUPERVISOR_ASSIGNMENTS_UPDATED_EVENT, refreshProposals);
-    };
   }, []);
 
+  useEffect(() => {
+    refreshProposals();
+
+    window.addEventListener("focus", refreshProposals);
+
+    return () => {
+      window.removeEventListener("focus", refreshProposals);
+    };
+  }, [refreshProposals]);
+
   const pendingCount = proposals.filter(
-    (proposal) => (proposal.status || "Pending Review") === "Pending Review"
+    (proposal) =>
+      (proposal.status || "Pending Review") === "Pending Review"
   ).length;
 
   const approvedCount = proposals.filter(
@@ -214,14 +149,20 @@ function SupervisorProposals() {
 
         const matchesSearch = searchableText.includes(query);
         const status = proposal.status || "Pending Review";
+
         const matchesStatus =
           statusFilter === "All" || status === statusFilter;
 
         return matchesSearch && matchesStatus;
       })
       .sort((a, b) => {
-        const dateA = new Date(a.submittedAt || a.updatedAt || 0).getTime();
-        const dateB = new Date(b.submittedAt || b.updatedAt || 0).getTime();
+        const dateA = new Date(
+          a.submittedAt || a.updatedAt || 0
+        ).getTime();
+
+        const dateB = new Date(
+          b.submittedAt || b.updatedAt || 0
+        ).getTime();
 
         return dateB - dateA;
       });
@@ -244,6 +185,7 @@ function SupervisorProposals() {
 
   function toggleReview(proposal) {
     const proposalId = proposal.id || proposal.teamId;
+
     const isExpanded =
       expandedId === proposalId ||
       (targetProposalKey === proposalId &&
@@ -262,7 +204,7 @@ function SupervisorProposals() {
     setGeneralError("");
   }
 
-  function handleReview(proposal, decision) {
+  async function handleReview(proposal, decision) {
     const proposalId = proposal.id || proposal.teamId;
     const feedback = (feedbackById[proposalId] || "").trim();
 
@@ -272,6 +214,7 @@ function SupervisorProposals() {
         [proposalId]:
           "Please explain what the team needs to change before submitting this decision.",
       }));
+
       return;
     }
 
@@ -280,109 +223,32 @@ function SupervisorProposals() {
     setGeneralError("");
 
     try {
-      const latestProposals = readStorageArray(PROPOSALS_STORAGE_KEY);
-
-      const proposalIndex = latestProposals.findIndex(
-        (item) =>
-          (proposal.id && sameId(item.id, proposal.id)) ||
-          sameId(item.teamId, proposal.teamId)
+      await reviewProposal(
+        proposal.apiId || proposal.id,
+        decision,
+        feedback
       );
-
-      if (proposalIndex === -1) {
-        setGeneralError(
-          "This proposal could not be found in saved data. Refresh the page and try again."
-        );
-        setSavingId(null);
-        return;
-      }
-
-      const currentProposal = latestProposals[proposalIndex];
-
-      if ((currentProposal.status || "Pending Review") !== "Pending Review") {
-        setGeneralError(
-          "This proposal is no longer pending review. Refresh the list to see its latest status."
-        );
-        setProposals(latestProposals);
-        setSavingId(null);
-        return;
-      }
-
-      const now = new Date().toISOString();
-
-      const updatedProposal = {
-        ...currentProposal,
-        status: decision,
-        supervisorFeedback: feedback,
-        reviewedAt: now,
-        reviewedBy:
-          supervisor?.name || "Academic Supervisor",
-        updatedAt: now,
-      };
-
-      const updatedProposals = [...latestProposals];
-      updatedProposals[proposalIndex] = updatedProposal;
-
-      localStorage.setItem(
-        PROPOSALS_STORAGE_KEY,
-        JSON.stringify(updatedProposals)
-      );
-      window.dispatchEvent(new Event(PROPOSALS_UPDATED_EVENT));
-
-      setProposals(updatedProposals);
-      setExpandedId(null);
-      setFeedbackById((current) => {
-        const next = { ...current };
-        delete next[proposalId];
-        return next;
-      });
-
-      setErrorById((current) => {
-        const next = { ...current };
-        delete next[proposalId];
-        return next;
-      });
-
-      const decisionMessage =
-        decision === "Approved"
-          ? `The proposal for "${updatedProposal.projectTitle || updatedProposal.teamName || "this team"}" has been approved.`
-          : `Changes have been requested for "${updatedProposal.projectTitle || updatedProposal.teamName || "this team"}".`;
-
-      // Send the result and feedback to the leader and all current team members.
-      const recipients = getProposalRecipientIds(updatedProposal);
-      let notificationsSaved = 0;
-
-      recipients.forEach((recipientId) => {
-        const notificationSaved = addNotification({
-          id: `proposal-review-${updatedProposal.id}-${updatedProposal.revisionNumber || 1}-${decision}-${recipientId}-${now}`,
-          recipientId,
-          type: "proposal",
-          title:
-            decision === "Approved"
-              ? "Proposal Approved"
-              : "Changes Requested for Proposal",
-          message:
-            decision === "Approved"
-              ? `The supervisor approved "${updatedProposal.projectTitle || updatedProposal.teamName || "your team proposal"}".${feedback ? ` Feedback: ${feedback}` : ""}`
-              : `The supervisor requested changes to "${updatedProposal.projectTitle || updatedProposal.teamName || "your team proposal"}". Feedback: ${feedback}`,
-          link: "/student/proposal-status",
-          relatedId: updatedProposal.id,
-        });
-
-        if (notificationSaved) notificationsSaved += 1;
-      });
 
       setSuccessMessage(
-        notificationsSaved > 0
-          ? `${decisionMessage} Notifications were sent to ${notificationsSaved} team member(s).`
-          : `${decisionMessage} However, notifications could not be saved.`
+        decision === "Approved"
+          ? `The proposal for "${proposal.projectTitle || proposal.teamName || "this team"}" has been approved. The team leader was notified.`
+          : `Changes have been requested for "${proposal.projectTitle || proposal.teamName || "this team"}". The team leader was notified.`
       );
-    } catch {
+
+      setExpandedId(null);
+      await refreshProposals();
+    } catch (error) {
       setGeneralError(
-        "The review could not be saved in this browser. Check the available storage and try again."
+        apiErrorMessage(
+          error,
+          "Could not save this review. Please try again."
+        )
       );
     } finally {
       setSavingId(null);
     }
+
+    return;
   }
 
   return (
@@ -415,6 +281,7 @@ function SupervisorProposals() {
         >
           <CheckCircle2 size={19} />
           <span>{successMessage}</span>
+
           <button
             type="button"
             onClick={() => setSuccessMessage("")}
@@ -432,6 +299,7 @@ function SupervisorProposals() {
         >
           <XCircle size={19} />
           <span>{generalError}</span>
+
           <button
             type="button"
             onClick={() => setGeneralError("")}
@@ -450,6 +318,7 @@ function SupervisorProposals() {
           <div className="supervisor-proposal-stat-icon pending">
             <Clock3 size={21} />
           </div>
+
           <div>
             <span>Pending Review</span>
             <strong>{pendingCount}</strong>
@@ -461,6 +330,7 @@ function SupervisorProposals() {
           <div className="supervisor-proposal-stat-icon approved">
             <CheckCircle2 size={21} />
           </div>
+
           <div>
             <span>Approved</span>
             <strong>{approvedCount}</strong>
@@ -472,6 +342,7 @@ function SupervisorProposals() {
           <div className="supervisor-proposal-stat-icon revisions">
             <MessageSquareText size={21} />
           </div>
+
           <div>
             <span>Changes Requested</span>
             <strong>{changesCount}</strong>
@@ -484,6 +355,7 @@ function SupervisorProposals() {
         <div className="supervisor-proposals-list-heading">
           <div>
             <h3>Submitted Proposals</h3>
+
             <p>
               {filteredProposals.length}{" "}
               {filteredProposals.length === 1
@@ -508,10 +380,13 @@ function SupervisorProposals() {
         <div className="supervisor-proposals-toolbar">
           <label className="supervisor-proposals-search">
             <Search size={18} />
+
             <input
               type="search"
               value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+              onChange={(event) =>
+                setSearchTerm(event.target.value)
+              }
               placeholder="Search by project, team, or file..."
               aria-label="Search proposals"
             />
@@ -519,20 +394,27 @@ function SupervisorProposals() {
 
           <label className="supervisor-proposals-status-filter">
             <span>Status</span>
+
             <select
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) =>
+                setStatusFilter(event.target.value)
+              }
               aria-label="Filter proposals by status"
             >
               <option value="All">All statuses</option>
               <option value="Pending Review">Pending Review</option>
               <option value="Approved">Approved</option>
-              <option value="Changes Requested">Changes Requested</option>
+              <option value="Changes Requested">
+                Changes Requested
+              </option>
             </select>
           </label>
         </div>
 
-        {filteredProposals.length === 0 ? (
+        {loading ? (
+          <p role="status">Loading proposals…</p>
+        ) : filteredProposals.length === 0 ? (
           <div className="supervisor-proposals-empty">
             <div className="supervisor-proposals-empty-icon">
               <FileText size={28} />
@@ -567,12 +449,16 @@ function SupervisorProposals() {
           <div className="supervisor-proposals-list">
             {filteredProposals.map((proposal) => {
               const proposalId = proposal.id || proposal.teamId;
+
               const isExpanded =
                 expandedId === proposalId ||
                 (targetProposalKey === proposalId &&
                   collapsedProposalId !== proposalId);
+
               const isPending =
-                (proposal.status || "Pending Review") === "Pending Review";
+                (proposal.status || "Pending Review") ===
+                "Pending Review";
+
               const isSaving = savingId === proposalId;
 
               return (
@@ -588,7 +474,8 @@ function SupervisorProposals() {
                     <div className="supervisor-proposal-card-details">
                       <div className="supervisor-proposal-card-topline">
                         <span className="supervisor-proposal-domain">
-                          {proposal.projectDomain || "Domain not specified"}
+                          {proposal.projectDomain ||
+                            "Domain not specified"}
                         </span>
 
                         <span
@@ -628,23 +515,33 @@ function SupervisorProposals() {
                   <div className="supervisor-proposal-file-row">
                     <div className="supervisor-proposal-file-details">
                       <FileText size={18} />
+
                       <div>
                         <strong>
                           {proposal.fileName || "Proposal document"}
                         </strong>
-                        <span>{formatFileSize(proposal.fileSize)}</span>
+
+                        <span>
+                          {formatFileSize(proposal.fileSize)}
+                        </span>
                       </div>
                     </div>
 
-                    {proposal.fileData ? (
-                      <a
+                    {proposal.apiId ? (
+                      <button
+                        type="button"
                         className="supervisor-proposal-download"
-                        href={proposal.fileData}
-                        download={proposal.fileName || "proposal"}
+                        onClick={() =>
+                          downloadProposal(
+                            proposal.projectId,
+                            proposal.apiId,
+                            proposal.fileName
+                          )
+                        }
                       >
                         <Download size={16} />
                         <span>Download</span>
-                      </a>
+                      </button>
                     ) : (
                       <span className="supervisor-proposal-file-missing">
                         File unavailable
@@ -662,6 +559,7 @@ function SupervisorProposals() {
                   {proposal.supervisorFeedback && (
                     <div className="supervisor-proposal-existing-feedback">
                       <MessageSquareText size={17} />
+
                       <div>
                         <strong>Supervisor feedback</strong>
                         <p>{proposal.supervisorFeedback}</p>
@@ -672,7 +570,9 @@ function SupervisorProposals() {
                   {proposal.reviewedAt && (
                     <p className="supervisor-proposal-reviewed-meta">
                       Last reviewed by{" "}
-                      <strong>{proposal.reviewedBy || "Supervisor"}</strong>
+                      <strong>
+                        {proposal.reviewedBy || "Supervisor"}
+                      </strong>
                       {" · "}
                       {formatDate(proposal.reviewedAt)}
                     </p>
@@ -707,8 +607,10 @@ function SupervisorProposals() {
                     <div className="supervisor-proposal-review-panel">
                       <div className="supervisor-proposal-review-panel-title">
                         <MessageSquareText size={19} />
+
                         <div>
                           <h5>Review decision</h5>
+
                           <p>
                             Add feedback to guide the team. Feedback is
                             required when requesting changes.
@@ -727,7 +629,10 @@ function SupervisorProposals() {
                         id={`feedback-${String(proposalId)}`}
                         value={feedbackById[proposalId] || ""}
                         onChange={(event) =>
-                          updateFeedback(proposalId, event.target.value)
+                          updateFeedback(
+                            proposalId,
+                            event.target.value
+                          )
                         }
                         placeholder="Enter your review notes or explain the changes required..."
                         rows={4}
@@ -755,7 +660,10 @@ function SupervisorProposals() {
                           className="supervisor-proposal-request-button"
                           disabled={isSaving}
                           onClick={() =>
-                            handleReview(proposal, "Changes Requested")
+                            handleReview(
+                              proposal,
+                              "Changes Requested"
+                            )
                           }
                         >
                           <MessageSquareText size={17} />
@@ -771,7 +679,9 @@ function SupervisorProposals() {
                           }
                         >
                           <CheckCircle2 size={17} />
-                          {isSaving ? "Saving..." : "Approve Proposal"}
+                          {isSaving
+                            ? "Saving..."
+                            : "Approve Proposal"}
                         </button>
                       </div>
                     </div>
@@ -782,7 +692,6 @@ function SupervisorProposals() {
           </div>
         )}
       </section>
-
     </div>
   );
 }

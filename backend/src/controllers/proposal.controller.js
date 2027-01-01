@@ -1,5 +1,6 @@
 
 import fs from "fs/promises";
+import { access } from "node:fs/promises";
 import mongoose from "mongoose";
 
 import Project from "../models/project.model.js";
@@ -73,6 +74,12 @@ const notify = async (notificationData) => {
     }
 };
 
+const safeProposal = (proposal) => {
+    const value = proposal?.toObject ? proposal.toObject() : { ...proposal };
+    if (value.file) delete value.file.filePath;
+    return value;
+};
+
 // Upload a new proposal version (team leader only)
 export const uploadProposal = async (req, res) => {
     let uploadedFilePath = null;
@@ -121,7 +128,8 @@ export const uploadProposal = async (req, res) => {
                 mimeType: req.file.mimetype,
                 size: req.file.size
             },
-            uploadedBy: req.user.userId
+            uploadedBy: req.user.userId,
+            notes: String(req.body.notes || "").trim()
         });
 
         uploadedFilePath = null;
@@ -134,16 +142,17 @@ export const uploadProposal = async (req, res) => {
                 recipient: project.supervisor,
                 sender: req.user.userId,
                 source: "user",
-                type: "general",
+                type: "proposal_uploaded",
                 title: "New proposal uploaded",
-                message: `A new proposal version (${version}) was uploaded for "${project.title}".`
+                message: `A new proposal version (${version}) was uploaded for "${project.title}".`,
+                relatedEntity: { model: "Proposal", id: proposal._id }
             });
         }
 
         return res.status(201).json({
             success: true,
             message: "Proposal uploaded successfully.",
-            proposal
+            proposal: safeProposal(proposal)
         });
 
     } catch (error) {
@@ -178,6 +187,7 @@ export const getProposalVersions = async (req, res) => {
 
         const isSupervisor =
             project.supervisor?.toString() === req.user.userId &&
+            team.supervisor?.toString() === req.user.userId &&
             project.supervisorRequestStatus === "accepted";
 
         if (!isMember && !isSupervisor) {
@@ -196,7 +206,7 @@ export const getProposalVersions = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            proposals
+            proposals: proposals.map(safeProposal)
         });
 
     } catch (error) {
@@ -230,9 +240,13 @@ export const reviewProposal = async (req, res) => {
         }
 
         const project = await Project.findById(proposal.project);
+        const team = project ? await Team.findById(project.team) : null;
 
         if (
             !project ||
+            !team ||
+            team.status !== "active" ||
+            team.supervisor?.toString() !== req.user.userId ||
             project.supervisor?.toString() !== req.user.userId ||
             project.supervisorRequestStatus !== "accepted"
         ) {
@@ -256,26 +270,48 @@ export const reviewProposal = async (req, res) => {
 
         await proposal.save();
 
-        const team = await Team.findById(project.team);
-
         if (team) {
             await notify({
                 recipient: team.leader,
                 sender: req.user.userId,
                 source: "user",
-                type: "general",
+                type: "proposal_reviewed",
                 title: "Proposal review update",
-                message: `Your proposal version ${proposal.version} was ${decision}. ${comment.trim()}`
+                message: `Your proposal version ${proposal.version} was ${decision}. ${comment.trim()}`,
+                relatedEntity: { model: "Proposal", id: proposal._id }
             });
         }
 
         return res.status(200).json({
             success: true,
             message: "Proposal reviewed successfully.",
-            proposal
+            proposal: safeProposal(proposal)
         });
 
     } catch (error) {
         return sendError(res, error);
+    }
+};
+
+// Download a proposal only for its active team members or accepted supervisor.
+export const downloadProposalFile = async (req, res, next) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.projectId) || !mongoose.isValidObjectId(req.params.proposalId)) {
+            throw new ProposalError(400, "Invalid ID.");
+        }
+        const project = await Project.findById(req.params.projectId);
+        const proposal = await Proposal.findOne({ _id: req.params.proposalId, project: req.params.projectId });
+        if (!project || !proposal) throw new ProposalError(404, "Proposal not found.");
+        const team = await Team.findById(project.team);
+        const isMember = team?.status === "active" && team.hasMember(req.user.userId);
+        const isSupervisor = team?.status === "active" && team.supervisor?.toString() === req.user.userId && project.supervisor?.toString() === req.user.userId && project.supervisorRequestStatus === "accepted";
+        if (!isMember && !isSupervisor) throw new ProposalError(403, "You cannot download this proposal.");
+        if (!proposal.file?.filePath) throw new ProposalError(404, "Proposal file not found.");
+        await access(proposal.file.filePath);
+        return res.download(proposal.file.filePath, proposal.file.originalName || proposal.file.fileName);
+    } catch (error) {
+        if (error instanceof ProposalError || error instanceof mongoose.Error.CastError) return sendError(res, error);
+        if (error.code === "ENOENT") return res.status(404).json({ success: false, message: "Proposal file not found." });
+        return next(error);
     }
 };

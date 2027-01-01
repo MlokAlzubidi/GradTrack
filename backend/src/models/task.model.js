@@ -37,6 +37,11 @@ const taskSchema = new mongoose.Schema(
             type: String,
             enum: ["open", "in_progress", "completed"],
             default: "open"
+        },
+
+        requiresSupervisorReview: {
+            type: Boolean,
+            default: false
         }
     },
     {

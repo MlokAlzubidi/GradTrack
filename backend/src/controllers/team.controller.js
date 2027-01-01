@@ -8,7 +8,6 @@ import { teamNotifier } from "../services/teamNotification.service.js";
 const USER_FIELDS = "fullName email universityId staffId role";
 const DUPLICATE_KEY = 11000;
 
-// An expected failure with the status code to send back
 class TeamError extends Error {
     constructor(statusCode, message) {
         super(message);
@@ -18,16 +17,25 @@ class TeamError extends Error {
 
 const sendError = (res, error, context, duplicateMessage) => {
     if (error instanceof TeamError) {
-        return res.status(error.statusCode).json({ success: false, message: error.message });
+        return res.status(error.statusCode).json({
+            success: false,
+            message: error.message
+        });
     }
 
     if (error.code === DUPLICATE_KEY && duplicateMessage) {
-        return res.status(409).json({ success: false, message: duplicateMessage });
+        return res.status(409).json({
+            success: false,
+            message: duplicateMessage
+        });
     }
 
     console.error(`${context} error:`, error.message);
 
-    return res.status(500).json({ success: false, message: `Failed to ${context.toLowerCase()}.` });
+    return res.status(500).json({
+        success: false,
+        message: `Failed to ${context.toLowerCase()}.`
+    });
 };
 
 const checkId = (id, label) => {
@@ -36,13 +44,16 @@ const checkId = (id, label) => {
     }
 };
 
-const findActiveTeamOf = (userId) => Team.findOne({ members: userId, status: "active" });
+const findActiveTeamOf = (userId) =>
+    Team.findOne({ members: userId, status: "active" });
 
-// Load an active team and make sure the current user is its leader
 const loadTeamAsLeader = async (teamId, userId) => {
     checkId(teamId, "team");
 
-    const team = await Team.findOne({ _id: teamId, status: "active" });
+    const team = await Team.findOne({
+        _id: teamId,
+        status: "active"
+    });
 
     if (!team) {
         throw new TeamError(404, "Team not found.");
@@ -55,7 +66,7 @@ const loadTeamAsLeader = async (teamId, userId) => {
     return team;
 };
 
-// Create a team; the student who creates it becomes its leader and first member
+// Create team
 export const createTeam = async (req, res) => {
     try {
         const { userId } = req.user;
@@ -64,7 +75,12 @@ export const createTeam = async (req, res) => {
             throw new TeamError(409, "You are already a member of an active team.");
         }
 
-        const team = await Team.create({ name: req.body.name, leader: userId, members: [userId] });
+        const team = await Team.create({
+            name: req.body.name,
+            leader: userId,
+            members: [userId]
+        });
+
         await team.populate("leader members", USER_FIELDS);
 
         return res.status(201).json({
@@ -72,40 +88,49 @@ export const createTeam = async (req, res) => {
             message: "Team created successfully.",
             team
         });
-
     } catch (error) {
-        return sendError(res, error, "Create team", "You are already a member of an active team.");
+        return sendError(
+            res,
+            error,
+            "Create team",
+            "You are already a member of an active team."
+        );
     }
 };
 
-// Get the current student's active team (null when the student has no team)
+// Get my team
 export const getMyTeam = async (req, res) => {
     try {
-        const team = await findActiveTeamOf(req.user.userId).populate("leader members supervisor", USER_FIELDS);
+        const team = await findActiveTeamOf(req.user.userId)
+            .populate("leader members supervisor", USER_FIELDS);
 
         return res.status(200).json({
             success: true,
-            message: team ? "Team retrieved successfully." : "You are not in a team yet.",
+            message: team
+                ? "Team retrieved successfully."
+                : "You are not in a team yet.",
             team
         });
-
     } catch (error) {
         return sendError(res, error, "Retrieve team");
     }
 };
 
-// Get a team's information (team members and the team's supervisor only)
+// Get team
 export const getTeam = async (req, res) => {
     try {
         checkId(req.params.id, "team");
 
-        const team = await Team.findById(req.params.id).populate("leader members supervisor", USER_FIELDS);
+        const team = await Team.findById(req.params.id)
+            .populate("leader members supervisor", USER_FIELDS);
 
         if (!team) {
             throw new TeamError(404, "Team not found.");
         }
 
-        const canView = team.hasMember(req.user.userId) || team.isSupervisor(req.user.userId);
+        const canView =
+            team.hasMember(req.user.userId) ||
+            team.isSupervisor(req.user.userId);
 
         if (!canView) {
             throw new TeamError(403, "You do not have permission to view this team.");
@@ -116,13 +141,12 @@ export const getTeam = async (req, res) => {
             message: "Team retrieved successfully.",
             team
         });
-
     } catch (error) {
         return sendError(res, error, "Retrieve team");
     }
 };
 
-// Invite a student to the team by university ID (leader only)
+// Invite member
 export const inviteMember = async (req, res) => {
     try {
         const { userId } = req.user;
@@ -132,7 +156,10 @@ export const inviteMember = async (req, res) => {
             throw new TeamError(409, `The team is full (${MAX_TEAM_SIZE} members).`);
         }
 
-        const invitee = await User.findOne({ universityId: req.body.universityId, role: "student" });
+        const invitee = await User.findOne({
+            universityId: req.body.universityId,
+            role: "student"
+        });
 
         if (!invitee || !invitee.isActive) {
             throw new TeamError(404, "No student found with this university ID.");
@@ -146,26 +173,42 @@ export const inviteMember = async (req, res) => {
             throw new TeamError(409, "This student is already a member of an active team.");
         }
 
-        const invitation = await Invitation.create({ team: team._id, invitee: invitee._id, invitedBy: userId });
-        await teamNotifier.invitationSent({ team, inviteeId: invitee._id, senderId: userId });
+        const invitation = await Invitation.create({
+            team: team._id,
+            invitee: invitee._id,
+            invitedBy: userId
+        });
+
+        await teamNotifier.invitationSent({
+            team,
+            inviteeId: invitee._id,
+            senderId: userId
+        });
 
         return res.status(201).json({
             success: true,
             message: "Invitation sent successfully.",
             invitation
         });
-
     } catch (error) {
-        return sendError(res, error, "Send invitation", "This student already has a pending invitation to your team.");
+        return sendError(
+            res,
+            error,
+            "Send invitation",
+            "This student already has a pending invitation to your team."
+        );
     }
 };
 
-// List the team's pending invitations (leader only)
+// Get team invitations
 export const getTeamInvitations = async (req, res) => {
     try {
         const team = await loadTeamAsLeader(req.params.id, req.user.userId);
 
-        const invitations = await Invitation.find({ team: team._id, status: "pending" })
+        const invitations = await Invitation.find({
+            team: team._id,
+            status: "pending"
+        })
             .sort({ createdAt: -1 })
             .populate("invitee", "fullName universityId");
 
@@ -174,13 +217,12 @@ export const getTeamInvitations = async (req, res) => {
             message: "Invitations retrieved successfully.",
             invitations
         });
-
     } catch (error) {
         return sendError(res, error, "Retrieve invitations");
     }
 };
 
-// Remove a member from the team (leader only; the leader cannot be removed)
+// Remove member
 export const removeMember = async (req, res) => {
     try {
         const team = await loadTeamAsLeader(req.params.id, req.user.userId);
@@ -190,37 +232,51 @@ export const removeMember = async (req, res) => {
             throw new TeamError(400, "The team leader cannot be removed from the team.");
         }
 
-        // The membership check and the removal run as one operation
         const updated = await Team.findOneAndUpdate(
-            { _id: team._id, status: "active", members: req.params.userId },
-            { $pull: { members: req.params.userId } },
-            { returnDocument: "after" }
+            {
+                _id: team._id,
+                status: "active",
+                members: req.params.userId
+            },
+            {
+                $pull: { members: req.params.userId }
+            },
+            {
+                returnDocument: "after"
+            }
         ).populate("leader members supervisor", USER_FIELDS);
 
         if (!updated) {
             throw new TeamError(404, "This student is not a member of the team.");
         }
 
-        await teamNotifier.memberRemoved({ team: updated, removedId: req.params.userId, senderId: req.user.userId });
+        await teamNotifier.memberRemoved({
+            team: updated,
+            removedId: req.params.userId,
+            senderId: req.user.userId
+        });
 
         return res.status(200).json({
             success: true,
             message: "Member removed successfully.",
             team: updated
         });
-
     } catch (error) {
         return sendError(res, error, "Remove member");
     }
 };
 
-// Leave the team; the leader can only leave when no other members remain, which closes the team
+// Leave team
 export const leaveTeam = async (req, res) => {
     try {
         const { userId } = req.user;
         checkId(req.params.id, "team");
 
-        const team = await Team.findOne({ _id: req.params.id, status: "active", members: userId });
+        const team = await Team.findOne({
+            _id: req.params.id,
+            status: "active",
+            members: userId
+        });
 
         if (!team) {
             throw new TeamError(404, "You are not a member of this team.");
@@ -228,24 +284,34 @@ export const leaveTeam = async (req, res) => {
 
         if (team.isLeader(userId)) {
             if (team.members.length > 1) {
-                throw new TeamError(400, "The team leader cannot leave while the team has other members. Remove them first.");
+                throw new TeamError(
+                    400,
+                    "The team leader cannot leave while the team has other members. Remove them first."
+                );
             }
 
             team.status = "inactive";
             team.supervisor = null;
             await team.save();
         } else {
-            await Team.updateOne({ _id: team._id }, { $pull: { members: userId } });
+            await Team.updateOne(
+                { _id: team._id },
+                { $pull: { members: userId } }
+            );
 
             const student = await User.findById(userId, "fullName");
-            await teamNotifier.memberLeft({ team, studentId: userId, studentName: student?.fullName || "A member" });
+
+            await teamNotifier.memberLeft({
+                team,
+                studentId: userId,
+                studentName: student?.fullName || "A member"
+            });
         }
 
         return res.status(200).json({
             success: true,
             message: "You left the team."
         });
-
     } catch (error) {
         return sendError(res, error, "Leave team");
     }

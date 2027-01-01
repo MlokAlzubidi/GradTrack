@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const submissionSchema = new mongoose.Schema(
@@ -109,7 +108,8 @@ submissionSchema.index({ task: 1, submittedAt: -1 });
 // Find submissions belonging to a student
 submissionSchema.index({ submittedBy: 1, submittedAt: -1 });
 
-const Submission = mongoose.model("Submission", submissionSchema);
+const Submission =
+    mongoose.models.Submission ||
+    mongoose.model("Submission", submissionSchema);
 
 export default Submission;
- 

@@ -50,6 +50,13 @@ const proposalSchema = new mongoose.Schema(
             required: true
         },
 
+        notes: {
+            type: String,
+            trim: true,
+            maxlength: 2000,
+            default: ""
+        },
+
         status: {
             type: String,
             enum: ["pending", "accepted", "revision_requested"],

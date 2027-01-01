@@ -46,7 +46,7 @@ export const getMe = async (req, res) => {
 // List real supervisor accounts with only the fields needed by project registration.
 export const listSupervisors = async (req, res) => {
     try {
-        const supervisors = await User.find({ role: "supervisor" })
+        const supervisors = await User.find({ role: "supervisor", isActive: true })
             .select("_id fullName acceptingSupervision")
             .sort({ fullName: 1 });
 

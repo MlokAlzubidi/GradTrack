@@ -28,27 +28,6 @@ import ThemeToggle from "../common/ThemeToggle.jsx";
 import { syncNotifications } from "../../services/notificationApi";
 import "./SupervisorLayout.css";
 
-const NOTIFICATIONS_KEY = "gradtrack-notifications";
-
-function readSupervisorNotifications(supervisor) {
-  if (!supervisor?.id) return [];
-
-  try {
-    const saved = localStorage.getItem(NOTIFICATIONS_KEY);
-    const parsed = saved ? JSON.parse(saved) : [];
-
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed.filter(
-      (notification) =>
-        String(notification.recipientId) ===
-        String(supervisor.id)
-    );
-  } catch {
-    return [];
-  }
-}
-
 function SupervisorLayout() {
   const navigate = useNavigate();
   const { logout } = useAuth();
@@ -61,13 +40,7 @@ function SupervisorLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);
 
-  const [notifications, setNotifications] = useState(() =>
-    readSupervisorNotifications(getSupervisorSession())
-  );
-
-  const unreadCount = notifications.filter(
-    (notification) => !notification.isRead
-  ).length;
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const supervisorKey = getSupervisorSession()?.id || "";
 
@@ -90,19 +63,13 @@ function SupervisorLayout() {
   }, [supervisorKey]);
 
   useEffect(() => {
-    function refreshNotifications() {
-      setNotifications(
-        readSupervisorNotifications(getSupervisorSession())
-      );
-    }
-
-    function handleStorage(event) {
-      if (
-        !event.key ||
-        event.key === NOTIFICATIONS_KEY
-      ) {
-        refreshNotifications();
+    function refreshNotifications(event) {
+      if (event.detail) {
+        setUnreadCount(event.detail.filter((item) => !item.isRead).length);
       }
+    }
+    function handleRead(event) {
+      if (event.detail?.isRead) setUnreadCount((count) => Math.max(0, count - 1));
     }
 
     function handleSupervisorUpdate(event) {
@@ -111,13 +78,11 @@ function SupervisorLayout() {
       );
     }
 
-    window.addEventListener("storage", handleStorage);
-    window.addEventListener("focus", refreshNotifications);
-
     window.addEventListener(
       "gradtrack-notifications-updated",
       refreshNotifications
     );
+    window.addEventListener("gradtrack-notification-read", handleRead);
 
     window.addEventListener(
       "gradtrack-supervisor-updated",
@@ -125,13 +90,11 @@ function SupervisorLayout() {
     );
 
     return () => {
-      window.removeEventListener("storage", handleStorage);
-      window.removeEventListener("focus", refreshNotifications);
-
       window.removeEventListener(
         "gradtrack-notifications-updated",
         refreshNotifications
       );
+      window.removeEventListener("gradtrack-notification-read", handleRead);
 
       window.removeEventListener(
         "gradtrack-supervisor-updated",
