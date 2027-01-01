@@ -15,7 +15,10 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { getSupervisorSession } from "../../utils/supervisorAuth";
-import { teamIsAssigned } from "../../utils/supervisorAssignments";
+import { apiErrorMessage, fetchSupervisedTeams } from "../../services/teamApi";
+import { fetchSupervisedProjects } from "../../services/projectApi";
+import { fetchProposalVersions } from "../../services/proposalApi";
+import { syncSupervisorSubmissions } from "../../services/taskApi";
 import "./SupervisorDashboard.css";
 
 const PROJECTS_KEY = "gradtrack-projects";
@@ -33,12 +36,45 @@ function readArray(key) {
   }
 }
 
+// Saved copy, shown only until the backend answers
 function loadDashboardData() {
   return {
     projects: readArray(PROJECTS_KEY),
     proposals: readArray(PROPOSALS_KEY),
     tasks: readArray(TASKS_KEY),
     teams: readArray(TEAMS_KEY),
+    teamIds: null,
+  };
+}
+
+// The backend is the source of truth: the supervisor's teams, their projects,
+// the latest proposal of each project, and the submissions waiting for review.
+async function fetchDashboardData() {
+  const [teams, projects] = await Promise.all([
+    fetchSupervisedTeams(),
+    fetchSupervisedProjects(),
+  ]);
+
+  const latestProposals = await Promise.all(
+    projects.map(async (project) => {
+      try {
+        const versions = await fetchProposalVersions(project);
+        return versions.sort((a, b) => b.revisionNumber - a.revisionNumber)[0] || null;
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  // Refreshes the saved task copy that the submissions page also uses
+  await syncSupervisorSubmissions();
+
+  return {
+    teams,
+    projects,
+    proposals: latestProposals.filter(Boolean),
+    tasks: readArray(TASKS_KEY),
+    teamIds: teams.map((team) => String(team.id)),
   };
 }
 
@@ -106,13 +142,11 @@ function sortNewest(items, dateField) {
 function SupervisorDashboard() {
   const supervisor = getSupervisorSession();
   const [data, setData] = useState(loadDashboardData);
+  const [loadError, setLoadError] = useState("");
+  // Until the backend answers, nothing from the saved copy counts as assigned
   const assignedIds = useMemo(
-    () => new Set(
-      data.teams
-        .filter((team) => teamIsAssigned(team, supervisor?.id))
-        .map((team) => String(team.id))
-    ),
-    [data.teams, supervisor?.id]
+    () => new Set(data.teamIds || []),
+    [data.teamIds]
   );
   const assignedProjects = useMemo(
     () => data.projects.filter((item) => assignedIds.has(String(item.teamId))),
@@ -127,30 +161,20 @@ function SupervisorDashboard() {
     [data.tasks, assignedIds]
   );
 
-  function refreshData() {
-    setData(loadDashboardData());
+  async function refreshData() {
+    try {
+      setData(await fetchDashboardData());
+      setLoadError("");
+    } catch (error) {
+      setLoadError(apiErrorMessage(error, "Could not load the latest data from the server."));
+    }
   }
 
   useEffect(() => {
-    function handleStorage(event) {
-      if (
-        !event.key ||
-        [
-          PROJECTS_KEY,
-          PROPOSALS_KEY,
-          TASKS_KEY,
-          TEAMS_KEY,
-        ].includes(event.key)
-      ) {
-        refreshData();
-      }
-    }
-
-    window.addEventListener("storage", handleStorage);
+    refreshData();
     window.addEventListener("focus", refreshData);
 
     return () => {
-      window.removeEventListener("storage", handleStorage);
       window.removeEventListener("focus", refreshData);
     };
   }, []);
@@ -226,6 +250,11 @@ function SupervisorDashboard() {
         <div>
           <h3>Workspace Overview</h3>
           <p>Current activity from the saved project records</p>
+          {loadError && (
+            <p className="supervisor-dashboard-error" role="alert">
+              {loadError}
+            </p>
+          )}
         </div>
 
         <button
@@ -334,7 +363,7 @@ function SupervisorDashboard() {
           </div>
           <div>
             <span>Teams</span>
-            <strong>{data.teams.length}</strong>
+            <strong>{assignedIds.size}</strong>
           </div>
         </article>
 
