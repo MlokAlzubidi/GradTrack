@@ -1,5 +1,6 @@
 
 import mongoose from "mongoose";
+import { teamNotifier } from "../services/teamNotification.service.js";
 import Team, { MAX_TEAM_SIZE } from "../models/team.model.js";
 import Invitation from "../models/invitation.model.js";
 import User from "../models/user.model.js";
@@ -117,6 +118,7 @@ export const addMember = async (req, res) => {
 
         await declinePendingInvitationsOf(student._id);
         await populated(updated);
+        await teamNotifier.addedBySupervisor({ team: updated, studentId: student._id, studentName: student.fullName, senderId: req.user.userId });
 
         return res.status(200).json({
             success: true,
@@ -151,6 +153,7 @@ export const removeMember = async (req, res) => {
         }
 
         await populated(updated);
+        await teamNotifier.memberRemoved({ team: updated, removedId: req.params.userId, senderId: req.user.userId });
 
         return res.status(200).json({
             success: true,
@@ -188,6 +191,8 @@ export const changeLeader = async (req, res) => {
         }
 
         await populated(updated);
+        const newLeader = updated.members.find((member) => String(member._id) === String(userId));
+        await teamNotifier.leaderChanged({ team: updated, newLeaderId: userId, newLeaderName: newLeader?.fullName || "A member", senderId: req.user.userId });
 
         return res.status(200).json({
             success: true,
@@ -248,6 +253,8 @@ export const moveMember = async (req, res) => {
         });
 
         await Promise.all([populated(source), populated(target)]);
+        const moved = target.members.find((member) => String(member._id) === String(req.body.userId));
+        await teamNotifier.memberMoved({ from: source, to: target, studentId: req.body.userId, studentName: moved?.fullName || "A member", senderId: req.user.userId });
 
         return res.status(200).json({
             success: true,
@@ -283,6 +290,8 @@ export const dissolveTeam = async (req, res) => {
             { team: team._id, status: "pending" },
             { status: "declined", respondedAt: new Date() }
         );
+
+        await teamNotifier.teamDissolved({ team: dissolved, senderId: req.user.userId });
 
         return res.status(200).json({
             success: true,
