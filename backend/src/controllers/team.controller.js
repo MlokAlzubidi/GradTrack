@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Team, { MAX_TEAM_SIZE } from "../models/team.model.js";
 import Invitation from "../models/invitation.model.js";
 import User from "../models/user.model.js";
+import { teamNotifier } from "../services/teamNotification.service.js";
 
 const USER_FIELDS = "fullName email universityId staffId role";
 const DUPLICATE_KEY = 11000;
@@ -146,6 +147,7 @@ export const inviteMember = async (req, res) => {
         }
 
         const invitation = await Invitation.create({ team: team._id, invitee: invitee._id, invitedBy: userId });
+        await teamNotifier.invitationSent({ team, inviteeId: invitee._id, senderId: userId });
 
         return res.status(201).json({
             success: true,
@@ -199,6 +201,8 @@ export const removeMember = async (req, res) => {
             throw new TeamError(404, "This student is not a member of the team.");
         }
 
+        await teamNotifier.memberRemoved({ team: updated, removedId: req.params.userId, senderId: req.user.userId });
+
         return res.status(200).json({
             success: true,
             message: "Member removed successfully.",
@@ -232,6 +236,9 @@ export const leaveTeam = async (req, res) => {
             await team.save();
         } else {
             await Team.updateOne({ _id: team._id }, { $pull: { members: userId } });
+
+            const student = await User.findById(userId, "fullName");
+            await teamNotifier.memberLeft({ team, studentId: userId, studentName: student?.fullName || "A member" });
         }
 
         return res.status(200).json({

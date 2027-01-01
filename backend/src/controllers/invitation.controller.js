@@ -2,6 +2,8 @@
 import mongoose from "mongoose";
 import Team, { MAX_TEAM_SIZE } from "../models/team.model.js";
 import Invitation from "../models/invitation.model.js";
+import User from "../models/user.model.js";
+import { teamNotifier } from "../services/teamNotification.service.js";
 
 const USER_FIELDS = "fullName email universityId role";
 const DUPLICATE_KEY = 11000;
@@ -119,6 +121,9 @@ export const acceptInvitation = async (req, res) => {
 
         await team.populate("leader members", USER_FIELDS);
 
+        const joined = team.members.find((member) => String(member._id) === String(userId));
+        await teamNotifier.invitationAccepted({ team, studentId: userId, studentName: joined?.fullName || "A student" });
+
         return res.status(200).json({
             success: true,
             message: "You joined the team.",
@@ -144,6 +149,15 @@ export const declineInvitation = async (req, res) => {
 
         if (!invitation) {
             throw new InvitationError(404, "Invitation not found or already answered.");
+        }
+
+        const [team, student] = await Promise.all([
+            Team.findById(invitation.team, "name leader"),
+            User.findById(req.user.userId, "fullName")
+        ]);
+
+        if (team) {
+            await teamNotifier.invitationDeclined({ team, studentId: req.user.userId, studentName: student?.fullName || "A student" });
         }
 
         return res.status(200).json({
