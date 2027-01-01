@@ -40,6 +40,11 @@ export const updateTaskSchema = z.object({
         .trim()
         .optional(),
 
+    // Give the task to another member of the same team (team leader only)
+    assignedTo: z.string()
+        .regex(/^[0-9a-fA-F]{24}$/, "Invalid user ID")
+        .optional(),
+
     dueDate: z.string()
         .datetime("Invalid due date")
         .refine((date) => new Date(date) > new Date(), {

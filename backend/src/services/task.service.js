@@ -119,11 +119,33 @@ export const createTaskService = ({
             throw createServiceError("Only the team leader can update tasks", 403);
         }
 
-        const updated = await TaskModel.findByIdAndUpdate(
-            taskId,
+        const previousAssignee = String(task.assignedTo);
+        const reassigning =
+            updateData.assignedTo !== undefined &&
+            String(updateData.assignedTo) !== previousAssignee;
+
+        if (reassigning) {
+            if (!team.isLeader(updateData.assignedTo) && !team.hasMember(updateData.assignedTo)) {
+                throw createServiceError("Assigned user is not a member of this team", 400);
+            }
+
+            // Submitted work stays with the student who submitted it
+            if (task.status === "completed" || await SubmissionModel.exists({ task: task._id })) {
+                throw createServiceError(
+                    "This task already has a submission, so it can't be given to another member",
+                    409
+                );
+            }
+        }
+
+        const updated = await TaskModel.findOneAndUpdate(
+            // The task must still be with the same student when the change is saved
+            reassigning ? { _id: taskId, assignedTo: task.assignedTo } : { _id: taskId },
             {
                 $set: {
                     ...updateData,
+                    // The new member starts the task from the beginning
+                    ...(reassigning ? { status: "open" } : {}),
                     ...(updateData.requiresSupervisorReview !== undefined
                         ? { requiresSupervisorReview: updateData.requiresSupervisorReview === true }
                         : {})
@@ -135,7 +157,23 @@ export const createTaskService = ({
             }
         );
 
-        if (updated && String(updated.assignedTo) !== String(userId)) {
+        if (!updated) {
+            throw createServiceError("The task changed at the same time. Please try again", 409);
+        }
+
+        if (reassigning && previousAssignee !== String(userId)) {
+            await notifySafely(notificationService, {
+                recipient: previousAssignee,
+                sender: userId,
+                source: "user",
+                type: "task_updated",
+                title: "Task reassigned",
+                message: `The task "${updated.title}" was given to another team member.`,
+                relatedEntity: { model: "Task", id: updated._id }
+            });
+        }
+
+        if (String(updated.assignedTo) !== String(userId)) {
             const assigneeChanged = String(task.assignedTo) !== String(updated.assignedTo);
 
             await notifySafely(notificationService, {
