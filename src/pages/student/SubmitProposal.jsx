@@ -19,6 +19,30 @@ import { fetchMyProject } from "../../services/projectApi";
 import { downloadProposal, fetchProposalVersions, uploadProposal } from "../../services/proposalApi";
 import "./SubmitProposal.css";
 
+function formatDate(dateString) {
+  if (!dateString) return "Not available";
+
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) {
+    return dateString;
+  }
+
+  return new Intl.DateTimeFormat("en", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+// Turns a status like "Pending Review" into the CSS class "pending-review"
+function getStatusClass(status) {
+  return (status || "Pending Review")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
 function SubmitProposal() {
   const { user } = useAuth();
   const [pageData, setPageData] = useState({ student: user, team: null, project: null, proposal: null, teamStatus: "no-team", isLeader: false });
@@ -454,7 +478,7 @@ function SubmitProposal() {
                   </div>
 
                   <span className="submit-proposal-hint">
-                    PDF, DOC, DOCX Â· Maximum 20 MB
+                    PDF, DOC, DOCX · Maximum 20 MB
                   </span>
                 </div>
 

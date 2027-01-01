@@ -273,12 +273,12 @@ function ProjectRegistration() {
               <div className="project-registration-field">
                 <label htmlFor="projectSupervisor">Academic Supervisor</label>
                 <select id="projectSupervisor" value={supervisorId} onChange={(event) => { setSupervisorId(event.target.value); setMessage(""); }} required disabled={project?.supervisorRequestStatus === "accepted" || areSupervisorsLoading || Boolean(supervisorLoadError)}>
-                  <option value="">{areSupervisorsLoading ? "Loading supervisorsâ€¦" : "Select a supervisor"}</option>
+                  <option value="">{areSupervisorsLoading ? "Loading supervisors…" : "Select a supervisor"}</option>
                   {supervisors.map((supervisor) => {
                     const unavailable = supervisor.acceptingSupervision !== true;
                     return (
                       <option key={supervisor.id} value={supervisor.id} disabled={unavailable}>
-                        {supervisor.name}{supervisor.email ? ` Â· ${supervisor.email}` : ""}{supervisor.department ? ` Â· ${supervisor.department}` : ""}{unavailable ? " â€” Not accepting new projects" : ""}
+                        {supervisor.name}{supervisor.email ? ` · ${supervisor.email}` : ""}{supervisor.department ? ` · ${supervisor.department}` : ""}{unavailable ? " — Not accepting new projects" : ""}
                       </option>
                     );
                   })}
