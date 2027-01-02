@@ -80,7 +80,7 @@ function ProposalStatus() {
           </p>
         </header>
 
-        {loading && <section className="proposal-status-card" role="status">Loading proposal statusâ€¦</section>}
+        {loading && <section className="proposal-status-card" role="status">Loading proposal status…</section>}
         {error && <section className="proposal-status-card" role="alert">{error}</section>}
 
         {!loading && !error && !student ? (

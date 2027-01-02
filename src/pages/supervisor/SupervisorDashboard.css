@@ -724,3 +724,9 @@ html[data-theme="dark"] .supervisor-dashboard-page .supervisor-dashboard-status.
 html[data-theme="dark"] .supervisor-dashboard-page :is(a, button):focus-visible {
   outline-color: var(--sd-accent); box-shadow: var(--gt-focus-ring);
 }
+
+.supervisor-dashboard-section-heading .supervisor-dashboard-error {
+  margin-top: 6px;
+  color: #b42318;
+  font-weight: 600;
+}

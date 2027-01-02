@@ -182,6 +182,7 @@ export async function updateTask(
     description,
     dueDate,
     requiresSupervisorReview,
+    assigneeUserId,
   }
 ) {
   const payload = {
@@ -189,6 +190,11 @@ export async function updateTask(
     description,
     dueDate: toDueDateTime(dueDate),
   };
+
+  // The backend moves the task only when this is a different member
+  if (assigneeUserId) {
+    payload.assignedTo = assigneeUserId;
+  }
 
   if (requiresSupervisorReview !== undefined) {
     payload.requiresSupervisorReview = requiresSupervisorReview === true;

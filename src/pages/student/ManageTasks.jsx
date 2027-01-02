@@ -140,6 +140,7 @@ function ManageTasks() {
           description: description.trim(),
           dueDate,
           requiresSupervisorReview,
+          assigneeUserId: assignee.userId,
         });
       } else {
         await createTask({
@@ -354,7 +355,6 @@ function ManageTasks() {
                       name="taskAssignee"
                       value={assigneeId}
                       onChange={(event) => setAssigneeId(event.target.value)}
-                      disabled={editingTaskId !== null}
                       required
                     >
                       <option value="">Select a team member</option>

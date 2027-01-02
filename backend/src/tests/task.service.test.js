@@ -370,3 +370,90 @@ test("should notify the assigned member when a task is created", async () => {
     assert.equal(sent[0].type, "task_assigned");
     assert.equal(String(sent[0].relatedEntity.id), String(task._id));
 });
+
+// The leader can give a task to another member; it leaves the first member's list
+test("should let the team leader give a task to another member", async () => {
+    const leader = await createUser("12345678941");
+    const first = await createUser("12345678942");
+    const second = await createUser("12345678943");
+    const team = await createTeam(leader, [first, second]);
+
+    const sent = [];
+    const notifyingService = createTaskService({
+        TaskModel: Task,
+        TeamModel: Team,
+        UserModel: User,
+        notificationService: async (data) => sent.push(data)
+    });
+
+    const task = await notifyingService.createTask(createTaskData(team._id, first._id), leader._id.toString());
+    await notifyingService.openTask(task._id, first._id.toString());
+    sent.length = 0;
+
+    const moved = await notifyingService.updateTask(
+        task._id,
+        { assignedTo: second._id.toString() },
+        leader._id.toString()
+    );
+
+    assert.equal(String(moved.assignedTo), String(second._id));
+    assert.equal(moved.status, "open");
+    assert.equal((await notifyingService.getUserTasks(first._id.toString())).length, 0);
+    assert.equal((await notifyingService.getUserTasks(second._id.toString())).length, 1);
+
+    const toSecond = sent.find((n) => String(n.recipient) === String(second._id));
+    const toFirst = sent.find((n) => String(n.recipient) === String(first._id));
+    assert.equal(toSecond.type, "task_assigned");
+    assert.equal(toFirst.title, "Task reassigned");
+});
+
+test("should reject giving a task to someone outside the team", async () => {
+    const leader = await createUser("12345678944");
+    const member = await createUser("12345678945");
+    const outsider = await createUser("12345678946");
+    const team = await createTeam(leader, [member]);
+    const task = await service.createTask(createTaskData(team._id, member._id), leader._id.toString());
+
+    await assert.rejects(
+        service.updateTask(task._id, { assignedTo: outsider._id.toString() }, leader._id.toString()),
+        { message: "Assigned user is not a member of this team" }
+    );
+    assert.equal(String((await Task.findById(task._id)).assignedTo), String(member._id));
+});
+
+test("should keep a submitted task with the student who submitted it", async () => {
+    const leader = await createUser("12345678947");
+    const member = await createUser("12345678948");
+    const other = await createUser("12345678949");
+    const team = await createTeam(leader, [member, other]);
+    const task = await service.createTask(createTaskData(team._id, member._id), leader._id.toString());
+
+    await Submission.create({
+        task: task._id,
+        submittedBy: member._id,
+        version: 1,
+        file: { originalName: "erd.pdf", storedName: "erd.pdf", path: "uploads/submissions/erd.pdf", mimeType: "application/pdf", size: 4 }
+    });
+
+    await assert.rejects(
+        service.updateTask(task._id, { assignedTo: other._id.toString() }, leader._id.toString()),
+        { statusCode: 409 }
+    );
+});
+
+test("should not reset the task when the assignee stays the same", async () => {
+    const leader = await createUser("12345678950");
+    const member = await createUser("12345678951");
+    const team = await createTeam(leader, [member]);
+    const task = await service.createTask(createTaskData(team._id, member._id), leader._id.toString());
+    await service.openTask(task._id, member._id.toString());
+
+    const updated = await service.updateTask(
+        task._id,
+        { title: "Renamed task", assignedTo: member._id.toString() },
+        leader._id.toString()
+    );
+
+    assert.equal(updated.title, "Renamed task");
+    assert.equal(updated.status, "in_progress");
+});

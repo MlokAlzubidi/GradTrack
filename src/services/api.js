@@ -16,6 +16,12 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
+  // File uploads: with the default JSON header axios turns the form into JSON and
+  // the file is lost. Without it, the browser sends multipart with the right boundary.
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    config.headers.setContentType(false);
+  }
+
   return config;
 });
 

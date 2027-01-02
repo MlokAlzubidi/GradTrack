@@ -345,7 +345,7 @@
   }
 }
 
-/* Remove Task button â€” GradTrack style */
+/* Remove Task button — GradTrack style */
 
 .manage-task-actions {
   display: flex;
@@ -417,7 +417,7 @@
     transition: none;
   }
 }
-/* Edit Task button â€” smooth hover effect */
+/* Edit Task button — smooth hover effect */
 
 .manage-task-edit {
   transition:
